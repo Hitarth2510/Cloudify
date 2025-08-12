@@ -1,0 +1,100 @@
+Project name: Cloudify — Smart Cloud Cost Optimization (Team Rocket)
+
+SUMMARY
+Build a production-looking MVP frontend for "Cloudify", a multi-cloud cost optimization dashboard. The UI must be interactive, mobile-responsive, polished, and demo-ready with realistic mock data. Focus on making a 3-minute demo flow that convinces judges: show current cost, detect an idle resource, toggle a simulated optimization, and display projected savings and forecast.
+
+CORE PAGES / COMPONENTS
+1. Auth & Onboarding
+ - Simple sign-up / sign-in modal (Supabase Auth placeholder). Include "Connect cloud account" mock flow (choose provider: AWS / GCP / Azure) that saves provider selection.
+ - Onboarding step: ask for company/team name and basic budget (optional).
+
+2. Main Dashboard (Overview)
+ - Top header: Cloudify logo, user avatar, provider switcher, last-updated timestamp.
+ - KPI cards row: Total monthly spend, Projected savings (if optimizations applied), Cloud Health Score (0-100), Active alerts count.
+ - Cost Trend chart: line chart for 30-day cost history using mock data.
+ - Savings Simulation panel: a toggle or slider to "Apply suggested optimizations" — when toggled, update the charts and KPI cards to reflect immediate projected savings.
+ - Quick Actions: buttons for "Run full scan", "Download report (PDF)", "Set budget".
+
+3. Resources Page
+ - Table of cloud resources (columns: Resource name, Provider, Type, CPU %, Memory %, Monthly Cost, Status, Suggestion, Action)
+ - Each row has a contextual suggestion badge (e.g., "Idle", "Oversized", "OK") and an action button ("Simulate Stop" / "Simulate Downsize" / "Ignore").
+ - Clicking "Simulate Stop" updates the resource status and updates cost KPI and Savings Simulation.
+
+4. Suggestions Page
+ - List of AI-style suggestions with short explanation and projected savings (e.g., "Terminate EC2 i-0ab123 — idle 7 days — save $18/month").
+ - Each suggestion has "Simulate", "Mark as Applied" (mock), and "View Impact" actions.
+ - Sort and filter by provider, savings amount, and severity.
+
+5. Alerts & Forecast Page
+ - Budget alert card with progress bar (e.g., "80% of monthly budget used").
+ - Forecast widget: simple linear forecast for next 30 days with option to show with/without optimizations.
+ - Notification center (toast preview) and mock Slack/webhook toggle.
+
+6. Settings / Integrations
+ - Placeholder section for connecting real providers (Supabase placeholders): show instructions text: "To connect real AWS/GCP/Azure, we will request read-only billing & monitoring roles. For the hackathon demo, we use sample data."
+
+UI & DESIGN SPEC
+ - Clean modern layout using Tailwind-like styles: white cards, subtle shadows, 8px grid spacing.
+ - Two themes: light and dark (toggle).
+ - Fonts: clear sans-serif, sizes for hierarchy: H1 (xl-2xl), H2 (lg), body (base).
+ - Accessibility: keyboard navigation for table actions, proper alt text for icons, sufficient contrast for text on cards.
+ - Animations: use Framer Motion-style micro-interactions (card entrance, button click feedback, chart transitions).
+ - Loading & error states: skeleton loaders for charts, friendly error card if data fails, toasts for actions.
+
+CHARTS & MOCK DATA
+ - Use Recharts/Chart.js style components (line, bar, stacked bar).
+ - Provide sample datasets embedded in the app:
+   • costHistory: 30 days of {date, totalCost, provider} showing realistic fluctuations
+   • resources: 12 sample resources across AWS/GCP/Azure with fields: id, name, provider, type, cpu, memory, monthlyCost, status, lastActiveDays
+   • suggestions: generated list with suggestionText, projectedSavings, severity
+ - Demo scenarios pre-baked:
+   1. Idle EC2 (resource CPU < 5% for 7 days): suggestion = Terminate → projected savings $30/month.
+   2. Oversized RDS (util < 30%): suggestion = Downsize → projected savings $45/month.
+   3. Budget spike: day 18 shows sudden cost jump and an alert; toggling "Apply suggestions" reduces the forecasted monthly total.
+
+INTERACTIONS (must be wired)
+ - Provider switcher changes chart colors and filters resource lists to that provider.
+ - "Apply suggested optimizations" toggles should run a deterministic simulation: subtract projectedSavings from totalCost and update KPI cards + chart animatively.
+ - Row actions in Resources table update state and trigger toasts like "Simulation applied: projected save $30/month".
+ - Forecast should recalculate quickly when the simulation toggle is changed.
+
+TECH / INTEGRATION HOOKS
+ - Build with React (Vite) components; codegen should supply components + mock store state.
+ - Add clear placeholders/comments where Supabase integration will go:
+   • /api/auth (Supabase Auth)
+   • /api/resources (GET/POST)
+   • /api/suggestions (GET/POST)
+   • /api/costs (GET)
+ - Include environment variable placeholders for SUPABASE_URL and SUPABASE_KEY and a short README note on how to switch mock data to live API calls.
+
+HACKATHON OPTIMIZATION
+ - Focus on demonstrating 3-minute demo flow: Dashboard → Resource suggestion → Simulate optimization → Show savings & forecast.
+ - All actions should be client-side with mock data to guarantee reliability for live demo.
+ - Preload all mock data to avoid network delays during the presentation.
+
+DELIVERABLES (what Bolt.new should generate)
+ - Fully responsive React front-end with 5 pages listed above.
+ - Mock API layer or local JSON fixtures to simulate backend.
+ - All UI components (KPI cards, charts, tables, suggestion cards, modals).
+ - A README with instructions: how to run locally, where to add Supabase keys, and the 3 demo scenarios to show judges.
+
+COPY & MICRO-COPY (human tone)
+ - Use concise, human microcopy, e.g.:
+   • KPI title: "Projected Savings (if applied)"
+   • Suggestion CTA: "Simulate" / "Mark as applied"
+   • Empty state: "No suggestions right now — your cloud looks healthy!"
+   • Budget alert: "Alert: You're at 82% of your monthly budget"
+
+PRIORITY LIST FOR MVP
+ 1. Overview dashboard (KPI cards + cost chart + savings toggle)
+ 2. Resources table with row actions and suggestion badges
+ 3. Suggestions page with simulate/apply actions
+ 4. Forecast & budget alert components
+ 5. Light/dark theme + responsiveness + readme for Supabase hooks
+
+NOTES FOR DEVELOPERS
+ - Keep components modular and state-driven (React + Context or simple store) so Supabase integration later is plug-and-play.
+ - Avoid real API calls for the demo; make sure the mock data is realistic and easy to modify.
+ - Provide clear component props and data contracts in the README.
+
+END
