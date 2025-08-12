@@ -10,6 +10,11 @@ import { mockCostHistory, mockCloudResources, calculateTotals } from '@/lib/mock
 import { CircularHealthScore } from '@/components/CircularHealthScore';
 import { ScenarioButtons } from '@/components/ScenarioButtons';
 import { KPICardSkeleton, ChartSkeleton } from '@/components/LoadingSkeletons';
+import { MultiCloudToggle } from '@/components/MultiCloudToggle';
+import { RealTimeRefreshButton } from '@/components/RealTimeRefreshButton';
+import { AISuggestionsPanel } from '@/components/AISuggestionsPanel';
+import { SavingsForecastChart } from '@/components/SavingsForecastChart';
+import { SecureActionModal } from '@/components/SecureActionModal';
 import { useState, useEffect } from 'react';
 
 interface DashboardProps {
@@ -20,6 +25,14 @@ export function Dashboard({ onShowToast }: DashboardProps) {
   const { state, dispatch, triggerScenario } = useAppContext();
   const [isLoading, setIsLoading] = useState(true);
   const [animatedTotals, setAnimatedTotals] = useState(calculateTotals(mockCloudResources, false));
+  const [showAIPanel, setShowAIPanel] = useState(true);
+  const [appliedSavings, setAppliedSavings] = useState(0);
+  const [secureActionModal, setSecureActionModal] = useState<{
+    isOpen: boolean;
+    action: string;
+    resourceName: string;
+    resourceType: string;
+  }>({ isOpen: false, action: '', resourceName: '', resourceType: '' });
   
   const totals = calculateTotals(mockCloudResources, state.optimizationsApplied);
   
@@ -50,6 +63,35 @@ export function Dashboard({ onShowToast }: DashboardProps) {
     } else {
       onShowToast('Optimizations removed. Showing current state.', 'info');
     }
+  };
+
+  const handleProviderChange = (provider: string) => {
+    dispatch({ type: 'SET_CURRENT_PROVIDER', payload: provider });
+    onShowToast(`Switched to ${provider === 'all' ? 'All Clouds' : provider.toUpperCase()} view`, 'info');
+  };
+
+  const handleRefresh = () => {
+    onShowToast('Data refreshed successfully', 'success');
+  };
+
+  const handleApplySuggestion = (amount: number) => {
+    setAppliedSavings(prev => prev + amount);
+    onShowToast(`Applied optimization: ₹${amount.toLocaleString()}/month savings`, 'success');
+  };
+
+  const handleSecureAction = (action: string, resourceName: string, resourceType: string) => {
+    setSecureActionModal({
+      isOpen: true,
+      action,
+      resourceName,
+      resourceType
+    });
+  };
+
+  const handleSecureActionConfirm = () => {
+    const { action, resourceName } = secureActionModal;
+    onShowToast(`${action} action completed for ${resourceName}`, 'success');
+    setSecureActionModal({ isOpen: false, action: '', resourceName: '', resourceType: '' });
   };
 
   // Provider spend data for pie chart
@@ -122,6 +164,27 @@ export function Dashboard({ onShowToast }: DashboardProps) {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Demo Scenario Buttons */}
       <ScenarioButtons onShowToast={onShowToast} onTriggerScenario={triggerScenario} />
+      
+      {/* New Dashboard Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+        <MultiCloudToggle 
+          currentProvider={state.currentProvider}
+          onProviderChange={handleProviderChange}
+        />
+        <div className="flex items-center space-x-4">
+          <RealTimeRefreshButton 
+            onRefresh={handleRefresh}
+            currentProvider={state.currentProvider}
+          />
+          <Button
+            variant="outline"
+            onClick={() => setShowAIPanel(!showAIPanel)}
+            className="flex items-center space-x-2"
+          >
+            🤖 AI Panel {showAIPanel ? 'Hide' : 'Show'}
+          </Button>
+        </div>
+      </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
@@ -439,11 +502,40 @@ export function Dashboard({ onShowToast }: DashboardProps) {
         </motion.div>
       </div>
 
+      {/* Enhanced Dashboard Components Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+        {/* AI Suggestions Panel */}
+        {showAIPanel && (
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.5 }}
+            className="lg:col-span-1"
+          >
+            <AISuggestionsPanel 
+              onShowToast={onShowToast}
+              onUpdateSavings={handleApplySuggestion}
+              currentProvider={state.currentProvider}
+            />
+          </motion.div>
+        )}
+        
+        {/* Savings Forecast Chart */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.6 }}
+          className={showAIPanel ? "lg:col-span-2" : "lg:col-span-3"}
+        >
+          <SavingsForecastChart appliedSavings={appliedSavings} />
+        </motion.div>
+      </div>
+
       {/* Quick Actions */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.6 }}
+        transition={{ delay: 0.7 }}
       >
         <Card>
           <CardHeader>
@@ -469,6 +561,16 @@ export function Dashboard({ onShowToast }: DashboardProps) {
           </CardContent>
         </Card>
       </motion.div>
+      
+      {/* Secure Action Modal */}
+      <SecureActionModal
+        isOpen={secureActionModal.isOpen}
+        onClose={() => setSecureActionModal({ isOpen: false, action: '', resourceName: '', resourceType: '' })}
+        action={secureActionModal.action}
+        resourceName={secureActionModal.resourceName}
+        resourceType={secureActionModal.resourceType}
+        onConfirm={handleSecureActionConfirm}
+      />
     </div>
   );
 }

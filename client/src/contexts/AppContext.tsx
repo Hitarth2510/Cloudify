@@ -11,6 +11,7 @@ interface AppContextType {
 type AppAction =
   | { type: 'SET_USER'; payload: User | null }
   | { type: 'SET_PROVIDER'; payload: CloudProvider }
+  | { type: 'SET_CURRENT_PROVIDER'; payload: string }
   | { type: 'TOGGLE_OPTIMIZATIONS' }
   | { type: 'TOGGLE_THEME' }
   | { type: 'SET_AUTHENTICATED'; payload: boolean }
@@ -37,6 +38,8 @@ function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, user: action.payload };
     case 'SET_PROVIDER':
       return { ...state, currentProvider: action.payload };
+    case 'SET_CURRENT_PROVIDER':
+      return { ...state, currentProvider: action.payload as CloudProvider };
     case 'TOGGLE_OPTIMIZATIONS':
       return { ...state, optimizationsApplied: !state.optimizationsApplied };
     case 'TOGGLE_THEME':

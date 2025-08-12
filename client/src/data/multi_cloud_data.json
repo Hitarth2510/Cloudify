@@ -1,0 +1,50 @@
+{
+  "aws": {
+    "total_cost": 8200,
+    "resources": [
+      {"id": "i-1234567890abcdef0", "name": "web-server-1", "type": "EC2", "cost": 120, "status": "running", "cpu": 45},
+      {"id": "i-0987654321fedcba0", "name": "api-server-1", "type": "EC2", "cost": 95, "status": "running", "cpu": 78},
+      {"id": "db-prod-1", "name": "db-prod-1", "type": "RDS", "cost": 450, "status": "running", "cpu": 32},
+      {"id": "vol-1234567890abcdef0", "name": "storage-vol-1", "type": "EBS", "cost": 85, "status": "attached", "cpu": 0}
+    ],
+    "cost_history": [
+      {"date": "2024-01-01", "cost": 7800},
+      {"date": "2024-01-02", "cost": 8100},
+      {"date": "2024-01-03", "cost": 8200},
+      {"date": "2024-01-04", "cost": 8300},
+      {"date": "2024-01-05", "cost": 8200}
+    ]
+  },
+  "gcp": {
+    "total_cost": 3100,
+    "resources": [
+      {"id": "instance-1", "name": "compute-instance-1", "type": "Compute Engine", "cost": 85, "status": "running", "cpu": 23},
+      {"id": "instance-2", "name": "compute-instance-2", "type": "Compute Engine", "cost": 95, "status": "running", "cpu": 67},
+      {"id": "storage-bucket-1", "name": "data-bucket", "type": "Cloud Storage", "cost": 45, "status": "active", "cpu": 0},
+      {"id": "sql-instance-1", "name": "sql-prod", "type": "Cloud SQL", "cost": 280, "status": "running", "cpu": 41}
+    ],
+    "cost_history": [
+      {"date": "2024-01-01", "cost": 2900},
+      {"date": "2024-01-02", "cost": 3000},
+      {"date": "2024-01-03", "cost": 3100},
+      {"date": "2024-01-04", "cost": 3200},
+      {"date": "2024-01-05", "cost": 3100}
+    ]
+  },
+  "azure": {
+    "total_cost": 1700,
+    "resources": [
+      {"id": "vm-1", "name": "vm-prod-1", "type": "Virtual Machine", "cost": 110, "status": "running", "cpu": 55},
+      {"id": "vm-2", "name": "vm-prod-2", "type": "Virtual Machine", "cost": 110, "status": "running", "cpu": 60},
+      {"id": "storage-1", "name": "blob-storage", "type": "Blob Storage", "cost": 35, "status": "active", "cpu": 0},
+      {"id": "sql-db-1", "name": "azure-sql-db", "type": "SQL Database", "cost": 180, "status": "running", "cpu": 28}
+    ],
+    "cost_history": [
+      {"date": "2024-01-01", "cost": 1600},
+      {"date": "2024-01-02", "cost": 1650},
+      {"date": "2024-01-03", "cost": 1700},
+      {"date": "2024-01-04", "cost": 1750},
+      {"date": "2024-01-05", "cost": 1700}
+    ]
+  }
+}

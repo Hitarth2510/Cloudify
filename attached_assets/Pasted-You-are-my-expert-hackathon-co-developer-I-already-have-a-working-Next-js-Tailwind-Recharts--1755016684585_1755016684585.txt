@@ -1,0 +1,50 @@
+You are my expert hackathon co-developer.  
+I already have a working Next.js + Tailwind + Recharts + Supabase dashboard for “Cloudify” — a cloud cost optimization tool.  
+I need you to **update my existing project** with the following improvements based on judges’ feedback, without breaking existing functionality.
+
+💡 NEW FEATURES TO ADD:
+1. **AI Optimization Suggestions Panel (mock data)**  
+   - A card or sidebar that lists 3–5 actionable optimization tips.  
+   - Example: “Resize db-prod-1 from db.m5.large to db.t3.medium → Save ₹4,500/mo (Confidence: 85%)”.  
+   - Include a “Simulate Action” button that updates the projected savings value in the dashboard instantly.  
+   - Use mock data stored in `/data/ai_suggestions.json`.
+
+2. **Multi-Cloud Toggle**  
+   - Add tabs at the top of the dashboard: AWS | GCP | Azure | All.  
+   - Switching tabs filters the resources & cost charts accordingly.  
+   - “All” shows merged data from all providers.
+
+3. **Secure One-Click Actions**  
+   - In the resources table, when user clicks “Stop” or “Resize”, show a confirmation modal:  
+     “Are you sure you want to stop EC2 Instance X?”  
+   - Add a mock 2FA input (just a text field + Confirm button).  
+   - Only proceed if a value is entered (no real auth needed).
+
+4. **Real-Time Simulation Button**  
+   - Add a “Refresh Data” button at the top of the dashboard.  
+   - When clicked, fetch updated mock data with slightly changed values (e.g., CPU +/– 5%, cost +/– ₹500) to simulate real-time updates.  
+   - Show a loader “Fetching from AWS/GCP…” before updating.
+
+5. **Onboarding Flow**  
+   - Before showing dashboard, add onboarding steps:  
+     1. Sign in.  
+     2. Connect Cloud Account (mock form: choose provider + account name).  
+     3. Loading animation “Fetching your data…”.  
+     4. Show dashboard.  
+   - Store selected provider in state so it auto-selects in dashboard toggle.
+
+6. **Savings Forecast Graph**  
+   - New chart showing “Potential Savings Over 6 Months” if all suggestions are applied.  
+   - Use simple mock projection: monthly savings × 6.  
+   - Place it in the dashboard under main KPIs.
+
+📌 REQUIREMENTS:
+- Keep all existing dashboard UI intact.  
+- Maintain mobile responsiveness.  
+- Use Tailwind for styling, Recharts for charts, Headless UI for modals.  
+- Keep all mock data in `/data` folder.  
+- Add comments in code where new features are implemented.  
+
+Once updated, provide:  
+1. A list of all modified files.  
+2. Short explanation of how to switch from mock data to real APIs later.  
