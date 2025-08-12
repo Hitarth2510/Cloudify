@@ -1,4 +1,4 @@
-import { Cloud, Moon, Sun, User } from 'lucide-react';
+import { Cloud, Moon, Sun, User, BarChart3, Server, Lightbulb, TrendingUp, Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAppContext } from '@/contexts/AppContext';
@@ -13,11 +13,11 @@ export function Navigation({ currentPage, onPageChange }: NavigationProps) {
   const { state, dispatch } = useAppContext();
 
   const navItems = [
-    { id: 'dashboard', label: 'Dashboard' },
-    { id: 'resources', label: 'Resources' },
-    { id: 'suggestions', label: 'Suggestions' },
-    { id: 'alerts', label: 'Alerts' },
-    { id: 'settings', label: 'Settings' },
+    { id: 'dashboard', label: 'Overview', icon: BarChart3 },
+    { id: 'resources', label: 'Resources', icon: Server },
+    { id: 'suggestions', label: 'Suggestions', icon: Lightbulb },
+    { id: 'alerts', label: 'Forecasts', icon: TrendingUp },
+    { id: 'settings', label: 'Settings', icon: Bell },
   ];
 
   const handleProviderChange = (provider: CloudProvider) => {
@@ -40,19 +40,23 @@ export function Navigation({ currentPage, onPageChange }: NavigationProps) {
               <span className="text-xl font-bold">Cloudify</span>
             </div>
             <div className="ml-10 flex space-x-8">
-              {navItems.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => onPageChange(item.id)}
-                  className={`px-3 py-2 text-sm font-medium transition-colors ${
-                    currentPage === item.id
-                      ? 'text-primary border-b-2 border-primary'
-                      : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-100'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => onPageChange(item.id)}
+                    className={`flex items-center space-x-2 px-3 py-2 text-sm font-medium transition-all duration-200 ${
+                      currentPage === item.id
+                        ? 'text-primary border-b-2 border-primary'
+                        : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:scale-105'
+                    }`}
+                  >
+                    <Icon size={16} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
           

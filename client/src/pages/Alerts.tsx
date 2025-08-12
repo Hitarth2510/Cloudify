@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, TrendingUp, TrendingDown, Bell, Mail, MessageSquare } from 'lucide-react';
+import { AlertTriangle, TrendingUp, TrendingDown, Bell, Mail, MessageSquare, Target, Zap } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area, AreaChart } from 'recharts';
 
 interface AlertsProps {
   onShowToast: (message: string, type: 'success' | 'info' | 'warning' | 'error') => void;
@@ -62,40 +62,127 @@ export function Alerts({ onShowToast }: AlertsProps) {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold mb-4">Alerts & Forecast</h1>
+        <h1 className="text-3xl font-bold mb-2 flex items-center">
+          <Target className="mr-3 text-primary" />
+          Budget Forecasts
+        </h1>
+        <p className="text-muted-foreground">Real-time budget tracking and spending projections</p>
       </div>
 
-      {/* Budget Alert */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="mb-8"
-      >
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Budget Alert</CardTitle>
-              <div className="flex items-center space-x-2">
-                <AlertTriangle className="h-5 w-5 text-red-500" />
-                <span className="px-2 py-1 bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200 text-sm font-medium rounded">
-                  {budgetUsed}% Used
-                </span>
+      {/* Enhanced Budget Overview Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.1 }}
+        >
+          <Card className="hover:shadow-lg transition-shadow duration-200">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center text-lg">
+                <Target className="mr-2 text-blue-500" size={20} />
+                Monthly Budget
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="flex justify-between items-center">
+                  <span className="text-2xl font-bold">${currentSpend.toLocaleString()}</span>
+                  <span className="text-sm text-muted-foreground">of ${monthlyBudget.toLocaleString()}</span>
+                </div>
+                <Progress value={budgetUsed} className="h-3" />
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Used: {budgetUsed}%</span>
+                  <span className="font-medium">${remaining.toLocaleString()} remaining</span>
+                </div>
               </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground mb-4">
-              You've used {budgetUsed}% of your ${monthlyBudget.toLocaleString()} monthly budget
-            </p>
-            <Progress value={budgetUsed} className="mb-4" />
-            <div className="flex justify-between text-sm text-muted-foreground">
-              <span>${currentSpend.toLocaleString()} used</span>
-              <span>${remaining.toLocaleString()} remaining</span>
-            </div>
-          </CardContent>
-        </Card>
-      </motion.div>
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.2 }}
+        >
+          <Card className={`hover:shadow-lg transition-shadow duration-200 ${projectedEnd > monthlyBudget ? 'ring-2 ring-red-200 dark:ring-red-800' : ''}`}>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center text-lg">
+                <TrendingUp className={`mr-2 ${projectedEnd > monthlyBudget ? 'text-red-500' : 'text-emerald-500'}`} size={20} />
+                Projected End-of-Month
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="flex items-baseline">
+                  <span className={`text-2xl font-bold ${projectedEnd > monthlyBudget ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                    ${projectedEnd.toLocaleString()}
+                  </span>
+                  {projectedEnd > monthlyBudget && (
+                    <span className="ml-2 text-sm text-red-500">
+                      +${(projectedEnd - monthlyBudget).toLocaleString()} over
+                    </span>
+                  )}
+                </div>
+                {projectedEnd > monthlyBudget ? (
+                  <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3">
+                    <div className="flex items-start">
+                      <AlertTriangle className="text-red-500 mr-2 mt-0.5" size={16} />
+                      <div className="text-xs text-red-600 dark:text-red-300">
+                        Budget exceeded by {Math.round(((projectedEnd - monthlyBudget) / monthlyBudget) * 100)}%
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-sm text-emerald-600 dark:text-emerald-400">
+                    ${(monthlyBudget - projectedEnd).toLocaleString()} under budget
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.3 }}
+        >
+          <Card className="hover:shadow-lg transition-shadow duration-200">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center text-lg">
+                <Zap className="mr-2 text-amber-500" size={20} />
+                Optimization Impact
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="flex items-center space-x-2">
+                  <Switch
+                    id="optimizations-forecast"
+                    checked={showOptimizations}
+                    onCheckedChange={handleOptimizationsToggle}
+                  />
+                  <Label htmlFor="optimizations-forecast" className="text-sm font-medium">
+                    Show with optimizations
+                  </Label>
+                </div>
+                {showOptimizations ? (
+                  <div className="text-emerald-600 dark:text-emerald-400">
+                    <div className="text-2xl font-bold">
+                      ${(18450 - 14100).toLocaleString()}
+                    </div>
+                    <div className="text-sm">Potential monthly savings</div>
+                  </div>
+                ) : (
+                  <div className="text-muted-foreground">
+                    <div className="text-sm">Enable to see impact</div>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
 
       {/* Forecast Widget */}
       <motion.div
@@ -121,41 +208,60 @@ export function Alerts({ onShowToast }: AlertsProps) {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="h-[300px] mb-6">
+            <div className="h-[350px] mb-6">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={forecastData}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                  <XAxis dataKey="day" className="stroke-muted-foreground" />
+                <AreaChart data={forecastData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="currentGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#ef4444" stopOpacity={0.1}/>
+                    </linearGradient>
+                    <linearGradient id="optimizedGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#10b981" stopOpacity={0.1}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted/50" />
+                  <XAxis 
+                    dataKey="day" 
+                    className="stroke-muted-foreground text-xs"
+                    tickFormatter={(value) => `Day ${value}`}
+                  />
                   <YAxis 
-                    className="stroke-muted-foreground"
-                    tickFormatter={(value) => `$${value.toLocaleString()}`}
+                    className="stroke-muted-foreground text-xs"
+                    tickFormatter={(value) => `$${(value/1000).toFixed(0)}k`}
                   />
                   <Tooltip 
                     formatter={(value: number, name: string) => [
                       `$${value.toLocaleString()}`, 
-                      name === 'current' ? 'Current Trend' : 'With Optimizations'
+                      name === 'current' ? 'Current Trajectory' : 'With Optimizations'
                     ]}
                     labelFormatter={(label) => `Day ${label}`}
+                    contentStyle={{ 
+                      backgroundColor: 'hsl(var(--background))',
+                      border: '1px solid hsl(var(--border))',
+                      borderRadius: '8px'
+                    }}
                   />
-                  <Line 
+                  <Area
                     type="monotone" 
                     dataKey="current" 
-                    stroke="#ef4444" 
-                    strokeWidth={2}
-                    dot={false}
+                    stroke="#ef4444"
+                    strokeWidth={3}
+                    fill="url(#currentGradient)"
                     name="current"
                   />
-                  {showOptimizations && (
-                    <Line 
-                      type="monotone" 
-                      dataKey="optimized" 
-                      stroke="#10b981" 
-                      strokeWidth={2}
-                      dot={false}
-                      name="optimized"
-                    />
-                  )}
-                </LineChart>
+                  <Area
+                    type="monotone" 
+                    dataKey="optimized" 
+                    stroke="#10b981"
+                    strokeWidth={3}
+                    fill="url(#optimizedGradient)"
+                    name="optimized"
+                    fillOpacity={showOptimizations ? 1 : 0}
+                    strokeOpacity={showOptimizations ? 1 : 0.3}
+                  />
+                </AreaChart>
               </ResponsiveContainer>
             </div>
             

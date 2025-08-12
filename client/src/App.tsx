@@ -10,6 +10,7 @@ import { Suggestions } from '@/pages/Suggestions';
 import { Alerts } from '@/pages/Alerts';
 import { Settings } from '@/pages/Settings';
 import { ToastContainer, useToasts } from '@/components/ToastNotification';
+import { DemoStatusBanner } from '@/components/DemoStatusBanner';
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
@@ -40,6 +41,7 @@ function AppContent() {
 
   return (
     <div className="min-h-screen bg-background">
+      <DemoStatusBanner />
       <AuthModal />
       <OnboardingModal />
       <Navigation currentPage={currentPage} onPageChange={setCurrentPage} />

@@ -52,4 +52,5 @@ export interface AppState {
   isAuthenticated: boolean;
   showAuthModal: boolean;
   showOnboardingModal: boolean;
+  lastScenario: { scenario: 'idle-ec2' | 'oversized-db' | 'budget-alert'; timestamp: number } | null;
 }

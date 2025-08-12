@@ -5,6 +5,7 @@ import { mockUser } from '@/lib/mockData';
 interface AppContextType {
   state: AppState;
   dispatch: React.Dispatch<AppAction>;
+  triggerScenario: (scenario: 'idle-ec2' | 'oversized-db' | 'budget-alert') => void;
 }
 
 type AppAction =
@@ -14,7 +15,8 @@ type AppAction =
   | { type: 'TOGGLE_THEME' }
   | { type: 'SET_AUTHENTICATED'; payload: boolean }
   | { type: 'SHOW_AUTH_MODAL'; payload: boolean }
-  | { type: 'SHOW_ONBOARDING_MODAL'; payload: boolean };
+  | { type: 'SHOW_ONBOARDING_MODAL'; payload: boolean }
+  | { type: 'TRIGGER_SCENARIO'; payload: { scenario: 'idle-ec2' | 'oversized-db' | 'budget-alert'; timestamp: number } };
 
 const initialState: AppState = {
   user: null,
@@ -24,6 +26,7 @@ const initialState: AppState = {
   isAuthenticated: false,
   showAuthModal: true,
   showOnboardingModal: false,
+  lastScenario: null,
 };
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -48,6 +51,8 @@ function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, showAuthModal: action.payload };
     case 'SHOW_ONBOARDING_MODAL':
       return { ...state, showOnboardingModal: action.payload };
+    case 'TRIGGER_SCENARIO':
+      return { ...state, lastScenario: action.payload };
     default:
       return state;
   }
@@ -56,8 +61,15 @@ function appReducer(state: AppState, action: AppAction): AppState {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(appReducer, initialState);
 
+  const triggerScenario = (scenario: 'idle-ec2' | 'oversized-db' | 'budget-alert') => {
+    dispatch({ 
+      type: 'TRIGGER_SCENARIO', 
+      payload: { scenario, timestamp: Date.now() } 
+    });
+  };
+
   return (
-    <AppContext.Provider value={{ state, dispatch }}>
+    <AppContext.Provider value={{ state, dispatch, triggerScenario }}>
       {children}
     </AppContext.Provider>
   );
