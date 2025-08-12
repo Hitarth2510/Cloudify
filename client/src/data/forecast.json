@@ -1,0 +1,145 @@
+{
+  "forecast": {
+    "base_scenario": {
+      "description": "Current spending trajectory without optimizations",
+      "monthly_data": [
+        {
+          "month": "Month 1",
+          "total_cost": 13000,
+          "aws_cost": 8200,
+          "gcp_cost": 3100,
+          "azure_cost": 1700,
+          "projected": false
+        },
+        {
+          "month": "Month 2", 
+          "total_cost": 13520,
+          "aws_cost": 8528,
+          "gcp_cost": 3224,
+          "azure_cost": 1768,
+          "projected": true
+        },
+        {
+          "month": "Month 3",
+          "total_cost": 14059,
+          "aws_cost": 8870,
+          "gcp_cost": 3352,
+          "azure_cost": 1837,
+          "projected": true
+        },
+        {
+          "month": "Month 4",
+          "total_cost": 14621,
+          "aws_cost": 9224,
+          "gcp_cost": 3486,
+          "azure_cost": 1911,
+          "projected": true
+        },
+        {
+          "month": "Month 5",
+          "total_cost": 15206,
+          "aws_cost": 9593,
+          "gcp_cost": 3625,
+          "azure_cost": 1988,
+          "projected": true
+        },
+        {
+          "month": "Month 6",
+          "total_cost": 15814,
+          "aws_cost": 9977,
+          "gcp_cost": 3770,
+          "azure_cost": 2067,
+          "projected": true
+        }
+      ]
+    },
+    "optimized_scenario": {
+      "description": "Projected spending with AI-recommended optimizations applied",
+      "monthly_data": [
+        {
+          "month": "Month 1",
+          "total_cost": 13000,
+          "aws_cost": 8200,
+          "gcp_cost": 3100,
+          "azure_cost": 1700,
+          "savings": 0,
+          "projected": false
+        },
+        {
+          "month": "Month 2",
+          "total_cost": 11179,
+          "aws_cost": 6814,
+          "gcp_cost": 2717,
+          "azure_cost": 1648,
+          "savings": 2341,
+          "projected": true
+        },
+        {
+          "month": "Month 3",
+          "total_cost": 11626,
+          "aws_cost": 7087,
+          "gcp_cost": 2824,
+          "azure_cost": 1715,
+          "savings": 2433,
+          "projected": true
+        },
+        {
+          "month": "Month 4",
+          "total_cost": 12089,
+          "aws_cost": 7370,
+          "gcp_cost": 2936,
+          "azure_cost": 1783,
+          "savings": 2532,
+          "projected": true
+        },
+        {
+          "month": "Month 5",
+          "total_cost": 12572,
+          "aws_cost": 7664,
+          "gcp_cost": 3053,
+          "azure_cost": 1855,
+          "savings": 2634,
+          "projected": true
+        },
+        {
+          "month": "Month 6",
+          "total_cost": 13075,
+          "aws_cost": 7970,
+          "gcp_cost": 3175,
+          "azure_cost": 1930,
+          "savings": 2739,
+          "projected": true
+        }
+      ]
+    },
+    "savings_breakdown": {
+      "rightsizing": {
+        "monthly_savings": 890,
+        "affected_resources": 5,
+        "confidence": 92
+      },
+      "idle_resources": {
+        "monthly_savings": 675,
+        "affected_resources": 3,
+        "confidence": 98
+      },
+      "storage_optimization": {
+        "monthly_savings": 420,
+        "affected_resources": 4,
+        "confidence": 85
+      },
+      "pricing_optimization": {
+        "monthly_savings": 356,
+        "affected_resources": 2,
+        "confidence": 78
+      }
+    },
+    "roi_analysis": {
+      "implementation_cost": 2500,
+      "monthly_savings": 2341,
+      "break_even_months": 1.1,
+      "annual_savings": 28092,
+      "roi_percentage": 1123.68
+    }
+  }
+}

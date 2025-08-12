@@ -1,0 +1,48 @@
+You are my expert hackathon co-developer.  
+I already have a working Next.js + Tailwind + Recharts dashboard for “Cloudify” — a cloud cost optimization tool — with mock data.  
+Your task is to **improve my existing codebase** based on specific judging feedback while keeping all current features functional.
+
+🎯 CORE IMPROVEMENTS NEEDED:
+1. **AI Optimization Suggestions Panel**
+   - Show 4–6 clear suggestions with fields: Resource Name, Action (Stop/Resize), Estimated Monthly Savings, and Confidence %.
+   - Each suggestion has a “Simulate Action” button that updates the dashboard KPIs (total savings) instantly.
+   - Pull suggestions from `/data/ai_suggestions.json`.
+
+2. **Multi-Cloud Provider Toggle**
+   - Add tabs for AWS | GCP | Azure | All at the top of the dashboard.
+   - Switching tabs filters all charts, tables, and KPIs to show relevant mock data.
+   - Store selected provider in state so it persists across navigation.
+
+3. **Secure One-Click Action Simulation**
+   - When clicking “Stop” or “Resize” in the resources table, show a confirmation modal.
+   - Modal should have a mock 2FA text field (must be filled before proceeding).
+   - On confirm, update resource status and savings KPI.
+
+4. **Real-Time Refresh Simulation**
+   - Add a “Refresh Data” button.
+   - On click, show a loader (“Fetching from AWS/GCP…”) for 1–2 seconds, then update the dashboard with slightly modified mock data (±5% cost, ±5% CPU usage).
+
+5. **Savings Forecast Graph**
+   - Add a new chart projecting potential savings over 6 months if all optimizations are applied.
+   - Use mock projection: monthly savings × 6.
+   - Place below the main KPIs.
+
+6. **Onboarding Flow**
+   - Before dashboard, show onboarding:
+     1. Welcome → “Connect Your Cloud Account” (mock form: choose provider + account name).
+     2. Loading animation (“Fetching your data…”).
+     3. Show dashboard preloaded with relevant mock data.
+
+7. **UX Polish & Responsiveness**
+   - Add skeleton loaders for charts/tables while loading.
+   - Use Framer Motion for smooth transitions.
+   - Ensure mobile responsiveness and clear spacing.
+
+📁 REQUIREMENTS:
+- Keep all mock data in `/data` folder (`ai_suggestions.json`, `resources.json`, `forecast.json`).
+- Maintain Next.js + Tailwind + Recharts structure.
+- Add code comments for where real APIs could be integrated later.
+- Do not remove existing functionality — only enhance and integrate.
+- After implementation, provide:
+  1. List of modified files.
+  2. Instructions to switch from mock data to real AWS/GCP/Azure APIs.
