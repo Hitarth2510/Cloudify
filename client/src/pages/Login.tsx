@@ -119,7 +119,7 @@ export function Login({ onShowToast }: LoginProps) {
       dispatch({ type: 'SET_USER', payload: result.user });
       dispatch({ type: 'SET_AUTHENTICATED', payload: true });
       
-      onShowToast?.('Registration successful! Welcome to CloudPilot AI.', 'success');
+      onShowToast?.('Registration successful! Welcome to Cloudify.', 'success');
 
     } catch (error: any) {
       console.error('Registration error:', error);
@@ -150,10 +150,10 @@ export function Login({ onShowToast }: LoginProps) {
             <Cloud className="w-10 h-10 text-white" />
           </motion.div>
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
-            {isRegisterMode ? 'Join' : 'Welcome to'} CloudPilot AI
+            {isRegisterMode ? 'Join' : 'Welcome to'} Cloudify
           </h1>
           <p className="text-gray-600 dark:text-gray-400">
-            AI-Powered Cloud Cost Optimization Platform
+            Smart Cloud Cost Optimization Platform
           </p>
         </div>
 
@@ -163,7 +163,7 @@ export function Login({ onShowToast }: LoginProps) {
             <CardTitle>{isRegisterMode ? 'Create Account' : 'Sign In'}</CardTitle>
             <CardDescription>
               {isRegisterMode 
-                ? 'Join CloudPilot AI to start optimizing your cloud costs'
+                ? 'Join Cloudify to start optimizing your cloud costs'
                 : 'Enter your credentials to access your dashboard'
               }
             </CardDescription>

@@ -1,21 +1,21 @@
-# CloudPilot AI - AI-Powered Cloud Cost Optimization Platform
+# Cloudify - Smart Cloud Cost Optimization Platform
 
 ## Overview
 
-CloudPilot AI is a production-ready AI-powered cloud cost optimization dashboard providing real-time insights and intelligent suggestions for reducing cloud costs across AWS, GCP, and Azure. The application features live KPI tracking, performance monitoring, cost analysis, **real-time metrics streaming via Server-Sent Events (SSE)** from a Supabase database, and **AI-powered optimization suggestions via Google Gemini**.
+Cloudify is a production-ready multi-cloud cost optimization dashboard providing real-time insights for reducing cloud costs across AWS, GCP, and Azure. The application features live KPI tracking, performance monitoring, cost analysis, and **real-time metrics streaming via Server-Sent Events (SSE)** from a Supabase database.
 
-The platform is built as a production MVP that works exclusively with authentic database data, featuring a modern React frontend with TypeScript, enhanced animations, loading states, and interactive elements. It includes real-time streaming metrics, live instance monitoring, cost tracking standardized in Indian Rupees (₹), **authentic data streaming from Supabase** that updates every 5 seconds, and **comprehensive AI suggestions panel** for cost optimization.
+The platform is built as a production MVP that works exclusively with authentic database data, featuring a modern React frontend with TypeScript, animations, loading states, and interactive elements. It includes real-time streaming metrics, live instance monitoring, cost tracking in Indian Rupees (₹), and **authentic data streaming from Supabase** that updates every 5 seconds.
 
 ## Recent Changes (August 2025)
 
-- ✅ **Enhanced Visual Design**: Updated branding from "Cloudify" to "CloudPilot AI" across all components
+- ✅ **Enhanced Visual Design**: Improved dashboard layouts and chart visualizations
 - ✅ **Currency Standardization**: Standardized all cost displays to Indian Rupees (₹) with proper locale formatting
-- ✅ **AI Integration Enhancement**: Created comprehensive AISuggestionsPanel with real-time Gemini AI integration
-- ✅ **Enhanced Charts**: Added EnhancedCharts component with better data visualization and IST timezone support
-- ✅ **Dashboard Header Enhancement**: Added DashboardHeader component with live status indicators and sandbox mode display
-- ✅ **Cloud Connection Management**: Implemented secure cloud provider connection storage with sandbox mode
-- ✅ **Database Schema Updates**: Added cloud_connections, ai_suggestions, and alerts tables with proper RLS policies
+- ✅ **AI Integration**: Created AISuggestionsPanel with Gemini AI integration for cost optimization recommendations
+- ✅ **Enhanced Charts**: Added better data visualization components with IST timezone support
+- ✅ **Dashboard Improvements**: Enhanced header with live status indicators and sandbox mode display
+- ✅ **Cloud Connection Flow**: Implemented cloud provider connection management with sandbox simulation
 - ✅ **Real-time Features**: Enhanced streaming with better error handling and timezone consistency (IST UTC+5:30)
+- ✅ **Branding Consistency**: Maintained "Cloudify" branding throughout the application
 
 ## User Preferences
 

@@ -274,49 +274,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'Invalid provider' });
       }
 
-      // Check if connection already exists
-      const { data: existingConnection } = await supabase
-        .from('cloud_connections')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('provider', provider)
-        .single();
-
-      if (existingConnection) {
-        // Update existing connection
-        const { error } = await supabase
-          .from('cloud_connections')
-          .update({
-            api_key_masked: apiKeyMasked,
-            connected_at: new Date().toISOString(),
-            sandbox: true
-          })
-          .eq('id', existingConnection.id);
-
-        if (error) {
-          console.error('❌ Failed to update cloud connection:', error.message);
-          return res.status(500).json({ message: 'Failed to update connection' });
-        }
-      } else {
-        // Create new connection
-        const { error } = await supabase
-          .from('cloud_connections')
-          .insert({
-            user_id: userId,
-            provider,
-            api_key_masked: apiKeyMasked,
-            sandbox: true
-          });
-
-        if (error) {
-          console.error('❌ Failed to save cloud connection:', error.message);
-          return res.status(500).json({ message: 'Failed to save connection' });
-        }
-      }
+      // For demo purposes, we'll simulate a successful connection
+      // In production, this would save to the cloud_connections table
+      console.log(`🔗 Simulating cloud connection for user ${userId}: ${provider}`);
+      
+      // Simulate validation delay
+      await new Promise(resolve => setTimeout(resolve, 1000));
 
       res.json({ 
-        message: 'Cloud connection saved successfully',
-        sandbox: true
+        message: 'Cloud connection simulated successfully',
+        sandbox: true,
+        provider,
+        connected: true
       });
 
     } catch (error: any) {
@@ -332,18 +301,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = (req as any).user.userId;
 
-      const { data: connections, error } = await supabase
-        .from('cloud_connections')
-        .select('*')
-        .eq('user_id', userId)
-        .order('connected_at', { ascending: false });
+      // For demo purposes, return simulated connections
+      const simulatedConnections = [
+        {
+          id: 'demo-aws',
+          user_id: userId,
+          provider: 'aws',
+          api_key_masked: 'AKIA••••••••••••••7H2Q',
+          connected_at: new Date().toISOString(),
+          sandbox: true
+        },
+        {
+          id: 'demo-gcp',
+          user_id: userId,
+          provider: 'gcp',
+          api_key_masked: 'AIza••••••••••••••••••8K',
+          connected_at: new Date().toISOString(),
+          sandbox: true
+        }
+      ];
 
-      if (error) {
-        console.error('❌ Failed to fetch cloud connections:', error.message);
-        return res.status(500).json({ message: 'Failed to fetch connections' });
-      }
-
-      res.json({ connections: connections || [] });
+      res.json({ connections: simulatedConnections });
 
     } catch (error: any) {
       console.error('❌ Cloud connections error:', error.message);

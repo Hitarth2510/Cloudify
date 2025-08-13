@@ -37,7 +37,7 @@ export function Navigation({ currentPage, onPageChange }: NavigationProps) {
               <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
                 <Cloud className="text-white" size={20} />
               </div>
-              <span className="text-xl font-bold">CloudPilot AI</span>
+              <span className="text-xl font-bold">Cloudify</span>
             </div>
             <div className="ml-10 flex space-x-8">
               {navItems.map((item) => {

@@ -95,10 +95,10 @@ export function Dashboard({ onShowToast }: DashboardProps) {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                CloudPilot AI Dashboard
+                Cloud Cost Dashboard
               </h1>
               <p className="mt-2 text-gray-600 dark:text-gray-400">
-                AI-powered cloud cost optimization with real-time monitoring
+                Real-time monitoring of your cloud infrastructure costs and performance
               </p>
             </div>
             <div className="flex items-center gap-2">
