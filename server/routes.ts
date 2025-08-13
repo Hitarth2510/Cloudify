@@ -265,19 +265,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .single();
         
       if (error || !user) {
-        console.error('❌ User not found:', error?.message);
+        console.error('❌ User not found for email:', email, 'Error:', error?.message);
         return res.status(401).json({ 
           message: "Invalid email or password"
         });
       }
 
+      // Debug: Check what fields the user has
+      console.log('🔍 Found user:', { 
+        id: user.id, 
+        email: user.email, 
+        hasPassword: !!user.password_hash,
+        passwordValue: user.password_hash 
+      });
+
       // Verify password (assuming password_hash field contains the password)
       // In production, you should use proper password hashing like bcrypt
       if (user.password_hash !== password) {
+        console.log('❌ Password mismatch:', { 
+          provided: password, 
+          stored: user.password_hash 
+        });
         return res.status(401).json({ 
           message: "Invalid email or password"
         });
       }
+
+      console.log('✅ Password verified for:', user.email);
 
       // Check if user has metrics data, if not seed some
       const { data: metrics } = await supabase
@@ -457,7 +471,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const testUsers = [
         {
-          id: 'u001',
           name: 'Ravi Sharma',
           email: 'ravi.sharma@example.com',
           password_hash: 'password123', // In production, use proper bcrypt hashing
@@ -466,7 +479,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           created_at: new Date().toISOString()
         },
         {
-          id: 'u002',
           name: 'Priya Patel',
           email: 'priya.patel@example.com',
           password_hash: 'password123',
@@ -475,7 +487,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           created_at: new Date().toISOString()
         },
         {
-          id: 'u003',
           name: 'System Admin',
           email: 'admin@cloudify.com',
           password_hash: 'admin123',
@@ -485,19 +496,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       ];
 
+      // First, try to insert the users
       for (const user of testUsers) {
-        const { error } = await supabase
+        // Try to insert or update user
+        const { data: insertData, error: insertError } = await supabase
           .from('users')
-          .upsert(user, { onConflict: 'email' });
+          .upsert(user, { 
+            onConflict: 'email',
+            ignoreDuplicates: false 
+          })
+          .select()
+          .single();
           
-        if (error) {
-          console.error('❌ Failed to upsert user:', error.message);
+        if (insertError) {
+          console.error('❌ Failed to upsert user:', user.email, insertError.message);
+        } else {
+          console.log('✅ User ready:', user.email, insertData?.id);
         }
       }
 
       res.json({ 
         message: "Test users created successfully",
-        users: testUsers.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role }))
+        users: testUsers.map(u => ({ name: u.name, email: u.email, role: u.role }))
       });
     } catch (error: any) {
       console.error('❌ Setup users error:', error.message);
