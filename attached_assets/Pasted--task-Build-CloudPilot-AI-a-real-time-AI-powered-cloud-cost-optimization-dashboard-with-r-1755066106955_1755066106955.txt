@@ -1,0 +1,47 @@
+{
+  "task": "Build CloudPilot AI - a real-time, AI-powered cloud cost optimization dashboard with realistic data, AI suggestions, multiple chart visualizations, dummy cloud API key connection flow, and secure authentication.",
+  "goal": "Deliver a production-ready MVP that feels like it’s actually connected to AWS/GCP/Azure and giving real cost-saving insights.",
+  "core_features": [
+    "Secure authentication with bcrypt password hashing using Supabase `users` table",
+    "Dummy cloud API key connection screen after login",
+    "Real-time data streaming from Supabase to simulate live cloud metrics",
+    "Multiple charts (line, bar, pie, area) with realistic usage and cost data",
+    "Gemini API integration for AI-based cost optimization suggestions",
+    "Role-based dashboard views (devops, finance, admin)"
+  ],
+  "frontend": {
+    "framework": "Next.js 14 App Router + TypeScript + TailwindCSS + shadcn/ui",
+    "charts": ["Chart.js", "Recharts"],
+    "UX": [
+      "Smooth transitions between login, connect, and dashboard",
+      "Sidebar for AI suggestions",
+      "Refresh charts every 5–10 seconds for 'live data' feel"
+    ]
+  },
+  "backend": {
+    "framework": "Next.js API routes",
+    "database": "Supabase (PostgreSQL)",
+    "ai": "Google Gemini API (server-side call)",
+    "auth": "JWT stored in HTTP-only cookie"
+  },
+  "data_flow": [
+    "User logs in -> enters dummy cloud API key -> sees loading animation",
+    "Dashboard loads -> fetch metrics from Supabase filtered by user_id",
+    "Every 5 seconds, new data is fetched via Supabase subscriptions",
+    "Data is sent to Gemini API for AI suggestions",
+    "Charts + suggestions update in real-time"
+  ],
+  "security": [
+    "Password hashing with bcrypt",
+    "JWT authentication for protected routes",
+    "No plain-text password storage",
+    "Environment variables for API keys"
+  ],
+  "acceptance_criteria": [
+    "Working secure login",
+    "Charts show realistic INR cloud cost data",
+    "AI suggestions match the chart data logically",
+    "Dummy API key flow adds realism",
+    "Different roles see different metrics"
+  ]
+}
