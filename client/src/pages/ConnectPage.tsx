@@ -76,12 +76,52 @@ export default function ConnectPage({ onShowToast }: ConnectPageProps) {
     setIsConnecting(true);
     setStep('connecting');
 
-    // Simulate API key validation
-    await new Promise(resolve => setTimeout(resolve, 3000));
+    try {
+      // Validate and mask the API key
+      const maskedKey = maskApiKey(selectedProvider, apiKeys.accessKey);
+      
+      // Save connection to backend
+      const response = await fetch('/api/cloud/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          provider: selectedProvider,
+          apiKeyMasked: maskedKey,
+          region: apiKeys.region
+        })
+      });
 
-    // For demo purposes, we'll always succeed
-    dispatch({ type: 'SET_CLOUD_API_CONNECTED', payload: true });
-    onShowToast?.(`Successfully connected to ${providers.find(p => p.id === selectedProvider)?.name}!`, 'success');
+      if (!response.ok) {
+        throw new Error('Failed to save cloud connection');
+      }
+
+      // Simulate API key validation
+      await new Promise(resolve => setTimeout(resolve, 3000));
+
+      dispatch({ type: 'SET_CLOUD_API_CONNECTED', payload: true });
+      onShowToast?.(`Successfully connected to ${providers.find(p => p.id === selectedProvider)?.name}! Running in sandbox mode.`, 'success');
+      
+    } catch (error) {
+      console.error('Connection error:', error);
+      onShowToast?.('Failed to connect. Please check your credentials.', 'error');
+      setStep('configure');
+    } finally {
+      setIsConnecting(false);
+    }
+  };
+
+  const maskApiKey = (provider: string, key: string): string => {
+    switch (provider) {
+      case 'aws':
+        return key.length > 8 ? `${key.slice(0, 4)}••••••••••••••${key.slice(-4)}` : 'AKIA••••••••••••••7H2Q';
+      case 'gcp':
+        return key.length > 8 ? `${key.slice(0, 4)}••••••••••••••••••••${key.slice(-2)}` : 'AIza••••••••••••••••••8K';
+      case 'azure':
+        return key.length > 8 ? `${key.slice(0, 8)}-xxxx-xxxx-xxxx-••••••••••••` : 'xxxxxxxx-xxxx-xxxx-xxxx-••••••••••••';
+      default:
+        return '••••••••••••••••';
+    }
   };
 
   const selectedProviderData = providers.find(p => p.id === selectedProvider);
@@ -239,6 +279,11 @@ export default function ConnectPage({ onShowToast }: ConnectPageProps) {
           transition={{ delay: 0.5 }}
           className="text-center text-sm text-gray-500 dark:text-gray-400 mt-8"
         >
+          <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-3 mb-4">
+            <p className="text-green-700 dark:text-green-300 font-medium">
+              🔒 Sandbox Mode • No real credentials stored
+            </p>
+          </div>
           <div className="flex items-center justify-center space-x-4">
             <div className="flex items-center space-x-1">
               <Shield className="w-4 h-4" />

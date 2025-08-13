@@ -1,160 +1,314 @@
-import { useState } from 'react';
-import { motion } from 'framer-motion';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Zap, TrendingDown, Cpu, Database, HardDrive, Cloud } from 'lucide-react';
-import aiSuggestionsData from '@/data/ai_suggestions.json';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { 
+  Brain, 
+  TrendingDown, 
+  Server, 
+  DollarSign, 
+  ChevronDown, 
+  ChevronUp,
+  Lightbulb,
+  Target,
+  Zap,
+  CheckCircle,
+  RefreshCw
+} from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 
-interface AISuggestionsPanelProps {
-  onShowToast: (message: string, type: 'success' | 'info' | 'warning' | 'error') => void;
-  onUpdateSavings: (amount: number) => void;
-  currentProvider?: string;
+interface AISuggestion {
+  type: 'cost' | 'performance' | 'security' | 'efficiency';
+  title: string;
+  description: string;
+  impact: 'high' | 'medium' | 'low';
+  potentialSavings: number;
+  action: string;
+  provider?: string;
+  instanceId?: string;
 }
 
-const providerIcons = {
-  aws: '🟠',
-  gcp: '🔵', 
-  azure: '🔷'
+interface AISuggestionsPanelProps {
+  userId?: string;
+}
+
+const IMPACT_COLORS = {
+  high: 'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+  medium: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
+  low: 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300'
 };
 
-const categoryIcons = {
-  rightsizing: Cpu,
-  optimization: TrendingDown,
-  pricing: '💰',
-  storage: HardDrive
+const TYPE_ICONS = {
+  cost: DollarSign,
+  performance: TrendingDown,
+  security: CheckCircle,
+  efficiency: Zap
 };
 
-export function AISuggestionsPanel({ onShowToast, onUpdateSavings, currentProvider = 'all' }: AISuggestionsPanelProps) {
-  const [appliedSuggestions, setAppliedSuggestions] = useState<Set<string>>(new Set());
+export function AISuggestionsPanel({ userId }: AISuggestionsPanelProps) {
+  const [expandedSuggestions, setExpandedSuggestions] = useState<Set<number>>(new Set());
+  const [appliedSuggestions, setAppliedSuggestions] = useState<Set<number>>(new Set());
 
-  // Filter suggestions based on current provider
-  const filteredSuggestions = currentProvider === 'all' 
-    ? aiSuggestionsData.suggestions
-    : aiSuggestionsData.suggestions.filter(s => s.provider === currentProvider);
+  const { data: suggestionsData, isLoading, error, refetch } = useQuery({
+    queryKey: ['/api/ai/suggestions', userId],
+    enabled: !!userId,
+    refetchInterval: 30000, // Refresh every 30 seconds
+    staleTime: 15000
+  });
 
-  const handleSimulateAction = (suggestion: any) => {
-    if (appliedSuggestions.has(suggestion.id)) {
-      onShowToast('This optimization has already been applied', 'info');
-      return;
+  const suggestions: AISuggestion[] = suggestionsData?.suggestions || [];
+  const metricsContext = suggestionsData?.metricsData;
+
+  const toggleExpanded = (index: number) => {
+    const newExpanded = new Set(expandedSuggestions);
+    if (newExpanded.has(index)) {
+      newExpanded.delete(index);
+    } else {
+      newExpanded.add(index);
     }
+    setExpandedSuggestions(newExpanded);
+  };
 
-    // Add to applied suggestions
-    const newApplied = new Set(appliedSuggestions);
-    newApplied.add(suggestion.id);
-    setAppliedSuggestions(newApplied);
+  const applySuggestion = (index: number) => {
+    setAppliedSuggestions(prev => new Set([...prev, index]));
+    // Here you would typically make an API call to apply the suggestion
+    // For demo purposes, we'll just mark it as applied
+  };
 
-    // Update savings in parent component
-    onUpdateSavings(suggestion.potential_savings);
-    
-    onShowToast(
-      `Simulated: ${suggestion.title} - Projected savings: ${suggestion.currency}${suggestion.potential_savings.toLocaleString()}/mo`,
-      'success'
+  const totalPotentialSavings = suggestions.reduce((total, suggestion) => 
+    total + suggestion.potentialSavings, 0
+  );
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center space-x-2">
+            <Brain className="w-5 h-5" />
+            <span>AI Optimization Suggestions</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-center h-32">
+            <RefreshCw className="w-6 h-6 animate-spin text-blue-500" />
+            <span className="ml-2 text-gray-600 dark:text-gray-400">
+              Analyzing your infrastructure...
+            </span>
+          </div>
+        </CardContent>
+      </Card>
     );
-  };
+  }
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case 'high': return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200';
-      case 'medium': return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200';
-      case 'low': return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200';
-      default: return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200';
-    }
-  };
-
-  const getEffortColor = (effort: string) => {
-    switch (effort) {
-      case 'low': return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200';
-      case 'medium': return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200';
-      case 'high': return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200';
-      default: return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200';
-    }
-  };
+  if (error) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center space-x-2">
+            <Brain className="w-5 h-5" />
+            <span>AI Optimization Suggestions</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-center text-red-600 dark:text-red-400">
+            <p>Failed to load AI suggestions</p>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="mt-2"
+              onClick={() => refetch()}
+            >
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Retry
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
-    <Card className="hover:shadow-lg transition-shadow duration-200">
+    <Card>
       <CardHeader>
-        <CardTitle className="flex items-center text-xl">
-          <Zap className="mr-2 text-yellow-500" size={24} />
-          🤖 AI Optimization Suggestions
+        <CardTitle className="flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <Brain className="w-5 h-5 text-blue-600" />
+            <span>AI Optimization Suggestions</span>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            className="h-8"
+          >
+            <RefreshCw className="w-4 h-4" />
+          </Button>
         </CardTitle>
-        <p className="text-sm text-muted-foreground">
-          AI-powered recommendations to optimize your cloud costs
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {filteredSuggestions.map((suggestion, index) => {
-          const isApplied = appliedSuggestions.has(suggestion.id);
-          const CategoryIcon = categoryIcons[suggestion.category as keyof typeof categoryIcons];
-          
-          return (
-            <motion.div
-              key={suggestion.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
-              className={`p-4 rounded-lg border ${
-                isApplied 
-                  ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' 
-                  : 'bg-card border-border hover:bg-accent/50'
-              } transition-all duration-200`}
-            >
-              <div className="flex items-start justify-between mb-3">
-                <div className="flex items-center space-x-2">
-                  {typeof CategoryIcon === 'string' ? (
-                    <span className="text-lg">{CategoryIcon}</span>
-                  ) : (
-                    <CategoryIcon size={18} className="text-muted-foreground" />
-                  )}
-                  <span className="text-lg">{providerIcons[suggestion.provider as keyof typeof providerIcons]}</span>
-                  <h4 className="font-semibold text-sm">{suggestion.title}</h4>
-                </div>
-                <div className="flex space-x-1">
-                  <Badge className={getPriorityColor(suggestion.priority)} variant="secondary">
-                    {suggestion.priority}
-                  </Badge>
-                  <Badge className={getEffortColor(suggestion.effort)} variant="secondary">
-                    {suggestion.effort} effort
-                  </Badge>
-                </div>
-              </div>
-              
-              <p className="text-sm text-muted-foreground mb-3">
-                {suggestion.description}
+        <CardDescription>
+          {metricsContext && (
+            <div className="text-sm space-y-1">
+              <p>
+                Analyzed {metricsContext.totalInstances} instances • 
+                Est. save ₹{totalPotentialSavings.toLocaleString('en-IN')}/month
               </p>
-              
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <div className="flex items-center space-x-2">
-                    <span className="text-lg font-bold text-green-600 dark:text-green-400">
-                      {suggestion.currency}{suggestion.potential_savings.toLocaleString()}/mo
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      Confidence: {suggestion.confidence}%
-                    </span>
+              <p className="text-xs text-gray-500">
+                Based on last {metricsContext.timeRange} of usage data
+              </p>
+            </div>
+          )}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {suggestions.length === 0 ? (
+          <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+            <Lightbulb className="w-12 h-12 mx-auto mb-4 opacity-50" />
+            <p>No optimization suggestions available</p>
+            <p className="text-sm">Your infrastructure is running efficiently!</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <AnimatePresence>
+              {suggestions.map((suggestion, index) => {
+                const isExpanded = expandedSuggestions.has(index);
+                const isApplied = appliedSuggestions.has(index);
+                const TypeIcon = TYPE_ICONS[suggestion.type];
+                
+                return (
+                  <motion.div
+                    key={index}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -20 }}
+                    transition={{ duration: 0.3, delay: index * 0.1 }}
+                    className={`border rounded-lg p-4 ${
+                      isApplied 
+                        ? 'bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800' 
+                        : 'border-gray-200 dark:border-gray-700'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center space-x-3 mb-2">
+                          <TypeIcon className="w-5 h-5 text-blue-600" />
+                          <h4 className="font-medium text-gray-900 dark:text-white">
+                            {suggestion.title}
+                          </h4>
+                          <Badge className={IMPACT_COLORS[suggestion.impact]}>
+                            {suggestion.impact} impact
+                          </Badge>
+                          {suggestion.potentialSavings > 0 && (
+                            <Badge variant="outline" className="text-green-600">
+                              ₹{suggestion.potentialSavings.toLocaleString('en-IN')}/mo
+                            </Badge>
+                          )}
+                        </div>
+                        
+                        <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">
+                          {suggestion.description}
+                        </p>
+
+                        {isExpanded && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="border-t pt-3 mt-3"
+                          >
+                            <div className="space-y-2">
+                              <div>
+                                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                                  Recommended Action:
+                                </span>
+                                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                                  {suggestion.action}
+                                </p>
+                              </div>
+                              
+                              {(suggestion.provider || suggestion.instanceId) && (
+                                <div className="flex space-x-4 text-sm">
+                                  {suggestion.provider && (
+                                    <div>
+                                      <span className="font-medium">Provider:</span>
+                                      <span className="ml-1 text-gray-600 dark:text-gray-400">
+                                        {suggestion.provider.toUpperCase()}
+                                      </span>
+                                    </div>
+                                  )}
+                                  {suggestion.instanceId && (
+                                    <div>
+                                      <span className="font-medium">Instance:</span>
+                                      <span className="ml-1 text-gray-600 dark:text-gray-400 font-mono text-xs">
+                                        {suggestion.instanceId}
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </motion.div>
+                        )}
+                      </div>
+                      
+                      <div className="flex items-center space-x-2 ml-4">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => toggleExpanded(index)}
+                          className="h-8 w-8 p-0"
+                        >
+                          {isExpanded ? (
+                            <ChevronUp className="w-4 h-4" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4" />
+                          )}
+                        </Button>
+                        
+                        {!isApplied ? (
+                          <Button
+                            size="sm"
+                            onClick={() => applySuggestion(index)}
+                            className="h-8"
+                          >
+                            <Target className="w-4 h-4 mr-1" />
+                            Apply
+                          </Button>
+                        ) : (
+                          <Badge variant="outline" className="text-green-600">
+                            <CheckCircle className="w-3 h-3 mr-1" />
+                            Applied
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+            
+            {totalPotentialSavings > 0 && (
+              <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="font-medium text-blue-900 dark:text-blue-100">
+                      Total Potential Savings
+                    </h4>
+                    <p className="text-sm text-blue-700 dark:text-blue-300">
+                      Implementing all suggestions could save
+                    </p>
                   </div>
-                  <div className="text-xs text-muted-foreground">
-                    {suggestion.current_config} → {suggestion.recommended_config}
+                  <div className="text-right">
+                    <div className="text-2xl font-bold text-blue-900 dark:text-blue-100">
+                      ₹{totalPotentialSavings.toLocaleString('en-IN')}
+                    </div>
+                    <div className="text-sm text-blue-700 dark:text-blue-300">
+                      per month
+                    </div>
                   </div>
                 </div>
-                
-                <Button
-                  size="sm"
-                  onClick={() => handleSimulateAction(suggestion)}
-                  disabled={isApplied}
-                  className={isApplied ? "bg-green-600 hover:bg-green-600" : ""}
-                >
-                  {isApplied ? '✅ Applied' : '🚀 Simulate Action'}
-                </Button>
               </div>
-            </motion.div>
-          );
-        })}
-        
-        {filteredSuggestions.length === 0 && (
-          <div className="text-center py-8 text-muted-foreground">
-            <Cloud size={48} className="mx-auto mb-4 opacity-50" />
-            <p>No optimization suggestions available for {currentProvider.toUpperCase()}</p>
+            )}
           </div>
         )}
       </CardContent>

@@ -23,7 +23,7 @@ import PerformanceChart from '@/components/charts/PerformanceChart';
 import CostChart from '@/components/charts/CostChart';
 import ProviderChart from '@/components/charts/ProviderChart';
 import NetworkChart from '@/components/charts/NetworkChart';
-import AISidebar from '@/components/AISidebar';
+import { AISuggestionsPanel } from '@/components/AISuggestionsPanel';
 
 interface DashboardProps {
   onShowToast: (message: string, type: 'success' | 'info' | 'warning' | 'error') => void;
@@ -46,7 +46,7 @@ export function Dashboard({ onShowToast }: DashboardProps) {
     netIn: 0,
     netOut: 0,
     provider: p.provider,
-    instances: []
+    instances: 1
   }));
 
   const instances = supabaseStream.instances.map(i => ({
@@ -95,13 +95,24 @@ export function Dashboard({ onShowToast }: DashboardProps) {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                Cloud Cost Dashboard
+                CloudPilot AI Dashboard
               </h1>
               <p className="mt-2 text-gray-600 dark:text-gray-400">
-                Real-time monitoring of your cloud infrastructure costs and performance
+                AI-powered cloud cost optimization with real-time monitoring
               </p>
             </div>
             <div className="flex items-center gap-2">
+              {/* Time Zone Indicator */}
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                IST (UTC+5:30) • Live every 5s
+              </span>
+              
+              {/* Sandbox Mode Indicator */}
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+                🔒 Sandbox Mode
+              </span>
+              
+              {/* Connection Status */}
               <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                 isConnected 
                   ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' 
@@ -170,9 +181,9 @@ export function Dashboard({ onShowToast }: DashboardProps) {
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">₹{totalCost.toFixed(2)}/hr</div>
+              <div className="text-2xl font-bold">₹{totalCost.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
               <p className="text-xs text-muted-foreground">
-                Real-time hourly rate
+                Current hourly rate (INR)
               </p>
             </CardContent>
           </Card>
@@ -302,8 +313,12 @@ export function Dashboard({ onShowToast }: DashboardProps) {
         </div>
       </div>
 
-      {/* AI Sidebar */}
-      <AISidebar />
+      {/* AI Suggestions Panel */}
+      <div className="w-96 bg-white dark:bg-gray-800 border-l border-gray-200 dark:border-gray-700 overflow-y-auto">
+        <div className="p-4">
+          <AISuggestionsPanel userId={state.user?.id} />
+        </div>
+      </div>
     </div>
   );
 }

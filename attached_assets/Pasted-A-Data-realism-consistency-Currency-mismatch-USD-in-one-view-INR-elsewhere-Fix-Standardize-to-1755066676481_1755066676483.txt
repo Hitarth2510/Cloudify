@@ -1,0 +1,213 @@
+A. Data realism & consistency
+Currency mismatch (USD in one view, INR elsewhere)
+Fix: Standardize to INR everywhere, add “₹” and “Asia/Kolkata” timestamps.
+UI note: Add a small “INR | IST” badge in the dashboard header.
+
+Non-monotonic cost curves (total cost going down without refunds)
+Fix: Cost should be cumulative; use derived series cum_cost_inr = sum(cost_delta_inr); apply decreases only on “projection” (dashed) lines, not on historical actuals.
+
+Static numbers (no change over time)
+Fix: Poll/stream Supabase every 5–10s; animate chart append for the last N points.
+
+Unrealistic instance IDs (“server1”, “test-vm”)
+Fix: Render provider-specific patterns (e.g., i-0e4acfa45d3, gcp-vm-34f2, az-vm-98e7) from DB.
+
+Missing units (CPU/memory/network with no units)
+Fix: CPU/Memory in %, Network in MB/s (or GB/h), Cost in ₹/tick and ₹/month where relevant.
+
+B. Visuals & charts
+Single chart for everything (hard to parse)
+Fix: Use 4 distinct charts:
+
+Line – CPU & Memory over time
+
+Area – Network in/out
+
+Bar – Cost by instance (current period)
+
+Pie/Donut – Cost share by provider
+
+Illegible legends / overlapping labels
+Fix: Right-side legend, fixed y-axis formats, time axis with HH:mm:ss.
+
+Jitter/flicker on updates
+Fix: Keep a ring buffer of last 60 points; update via immutable append to avoid re-mounts.
+
+C. Information architecture
+No separation of “Actual” vs “Projection”
+Fix: Solid line = actuals; dashed line = what-if projection. Label both.
+
+Alerts buried or unclear
+Fix: Dedicated Alerts panel with severity badge (warning/error), timestamp, and a one-click action (Scale up / Terminate idle / Rightsize).
+
+AI suggestions look generic
+Fix: Show input context to the AI card (e.g., “Analyzed 12 instances | 3 idle | 2 oversized | est. save ₹12,430/mo”). Include a “Why?” expander with 1–2 bullet justifications.
+
+D. Security & auth flow
+Fake login with hardcoded users
+Fix: Validate against users table (bcrypt hash). HTTP-only JWT cookie. Guard /dashboard by middleware.
+
+“Connect cloud” is unclear
+Fix: 3-step wizard with dummy provider keys (pattern-validated), store only a masked last-4 preview. Show a green “Sandbox mode: no real credentials stored” banner.
+
+E. Accessibility & polish
+No loading or error states
+Fix: Show skeletons/spinners for charts and table; toast on API errors with retry.
+
+Keyboard traps / unlabeled buttons
+Fix: ARIA labels on icons, focus ring, ESC to close modals, Tab cycle inside modal.
+
+Time zone confusion
+Fix: Header chip: “IST (UTC+5:30) • Live every 5s”.
+
+2) Do we need new DB tables?
+Yes—two small tables make the product feel “real-world ready” and let you prove logic in the demo:
+
+cloud_connections: stores which providers a user “connected” (dummy keys, masked), so the dashboard can filter data and show provider logos logically.
+
+ai_suggestions: persists Gemini suggestions tied to user + interval, so you can show history and a rationale (“we’re not just hallucinating: it’s reproducible on the same data slice”).
+
+(You already have users and cloud_metrics.)
+
+SQL: new tables
+sql
+Copy
+Edit
+-- 1) Which cloud providers a user "connected"
+CREATE TABLE cloud_connections (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL CHECK (provider IN ('aws','gcp','azure')),
+  api_key_masked TEXT NOT NULL, -- store masked like AKIA**********7H2Q (dummy only)
+  connected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  sandbox BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE INDEX idx_cloud_connections_user ON cloud_connections(user_id);
+
+-- 2) Persisted AI suggestions from Gemini
+CREATE TABLE ai_suggestions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  time_range tstzrange NOT NULL,             -- e.g., [now()-interval '1 hour', now())
+  context_hash TEXT NOT NULL,                -- hash of the metrics slice sent to AI
+  suggestions JSONB NOT NULL,                -- structured output (actions, savings_inr, reasons)
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_ai_suggestions_user ON ai_suggestions(user_id);
+CREATE INDEX idx_ai_suggestions_timerange ON ai_suggestions USING GIST (time_range);
+Optional (nice for demos): an alerts table to persist rule-based detections and actions.
+
+sql
+Copy
+Edit
+CREATE TABLE alerts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('cpu_spike','idle','overprovision')),
+  message TEXT NOT NULL,
+  detected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  resolved_at TIMESTAMPTZ,
+  action JSONB                      -- e.g., {"type":"terminate","instance_id":"i-0e4acfa45d3"}
+);
+CREATE INDEX idx_alerts_user ON alerts(user_id);
+CREATE INDEX idx_alerts_detected_at ON alerts(detected_at);
+3) One consolidated, AI-ready implementation prompt (paste into your code assistant)
+json
+Copy
+Edit
+{
+  "task": "Refactor the CloudPilot AI demo to be realistic, secure, and judge-ready based on video QA findings.",
+  "stack": {
+    "frontend": "Next.js 14 App Router + TypeScript + Tailwind + shadcn/ui",
+    "charts": ["react-chartjs-2", "recharts"],
+    "backend": "Next.js API routes",
+    "db": "Supabase (PostgreSQL)",
+    "ai": "Google Gemini (server-side)",
+    "auth": "JWT (HTTP-only cookie) + bcrypt verification against users table"
+  },
+  "requirements": {
+    "i18n_units": "Standardize to INR and IST (Asia/Kolkata) across UI and data.",
+    "live_updates": "Append new metrics every 5–10s from Supabase; maintain last 60 points per chart.",
+    "accessibility": "ARIA labels, keyboard nav, ESC to close modals, focus rings, chart descriptions."
+  },
+  "features": [
+    {
+      "name": "Authentication",
+      "actions": [
+        "Implement login page that verifies email/password against users.password_hash (bcrypt).",
+        "On success, set signed JWT in HTTP-only cookie; protect /dashboard with middleware.",
+        "Show role-based views: devops (technical metrics), finance (costs and savings), admin (connections + users)."
+      ],
+      "acceptance": [
+        "Invalid creds -> inline error; valid creds -> redirect /connect.",
+        "JWT checked on server routes and /dashboard."
+      ]
+    },
+    {
+      "name": "Connect Cloud (dummy, sandbox)",
+      "actions": [
+        "Create 3-step modal: pick providers (AWS/GCP/Azure) -> enter dummy key (pattern-validated) -> success.",
+        "Persist to cloud_connections with api_key_masked, sandbox=true.",
+        "Top banner: 'Sandbox mode • No real credentials stored'.",
+        "Filter dashboard views by connected providers."
+      ],
+      "acceptance": [
+        "Connections persist across refresh via DB.",
+        "Provider logos and instance tables match connected providers only."
+      ]
+    },
+    {
+      "name": "Charts overhaul",
+      "actions": [
+        "Replace existing chart with: Line (CPU & Memory), Area (Network in/out), Bar (Cost by instance), Pie (Cost by provider).",
+        "All charts consume Supabase cloud_metrics for the logged-in user, ordered by timestamp.",
+        "Add dashed 'Projection' overlay when user clicks What-If actions (terminate/rightsize)."
+      ],
+      "acceptance": [
+        "No flicker; charts update every 5–10s; legends readable; axes labeled with units."
+      ]
+    },
+    {
+      "name": "AI suggestions (Gemini)",
+      "actions": [
+        "Create /api/ai/suggestions: pull recent metrics slice (last 30–60 min), aggregate by instance & provider.",
+        "Send structured JSON to Gemini; get back actions with est. savings_inr and reasons.",
+        "Persist the response into ai_suggestions with a context_hash and time_range.",
+        "Render a sidebar card list: Action, Est. ₹ savings/mo, Why (collapsible), Apply (ties to What-If projection)."
+      ],
+      "acceptance": [
+        "Refreshing suggestions for identical slices reuses last result (by context_hash) to avoid cost.",
+        "Applied actions show a dashed projection and a toast with projected savings."
+      ]
+    },
+    {
+      "name": "Alerts (rule engine) and history",
+      "actions": [
+        "On each new tick, run local rules: cpu_spike (>80% over 3 points), idle (cpu<10% for 10+ min), overprovision (low CPU with high instance class).",
+        "Insert detected alerts into alerts table with action payload (e.g., terminate instance_id).",
+        "Alerts panel shows unresolved first, then resolved; one-click action applies What-If overlay."
+      ],
+      "acceptance": [
+        "Triggering an alert updates UI within 1–2s; resolving marks resolved_at."
+      ]
+    }
+  ],
+  "db_changes": {
+    "add_tables": ["cloud_connections", "ai_suggestions", "alerts"],
+    "migrations_sql": [
+      "CREATE TABLE cloud_connections (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE, provider TEXT NOT NULL CHECK (provider IN ('aws','gcp','azure')), api_key_masked TEXT NOT NULL, connected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), sandbox BOOLEAN NOT NULL DEFAULT TRUE);",
+      "CREATE INDEX idx_cloud_connections_user ON cloud_connections(user_id);",
+      "CREATE TABLE ai_suggestions (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE, time_range tstzrange NOT NULL, context_hash TEXT NOT NULL, suggestions JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());",
+      "CREATE INDEX idx_ai_suggestions_user ON ai_suggestions(user_id);",
+      "CREATE INDEX idx_ai_suggestions_timerange ON ai_suggestions USING GIST (time_range);",
+      "CREATE TABLE alerts (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('cpu_spike','idle','overprovision')), message TEXT NOT NULL, detected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), resolved_at TIMESTAMPTZ, action JSONB);",
+      "CREATE INDEX idx_alerts_user ON alerts(user_id);",
+      "CREATE INDEX idx_alerts_detected_at ON alerts(detected_at);"
+    ]
+  },
+  "polish": [
+    "Header chips: 'INR | IST • Live every 5s' and 'Sandbox mode'.",
+    "Skeleton loaders for charts/tables; error toasts with retry.",
+    "Audit-friendly: store last 50 AI suggestions and last 100 alerts for the user."
+  ]
+}

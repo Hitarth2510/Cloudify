@@ -56,6 +56,34 @@ export const costHistory = pgTable("cost_history", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const cloudConnections = pgTable("cloud_connections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  provider: text("provider").notNull(),
+  apiKeyMasked: text("api_key_masked").notNull(),
+  connectedAt: timestamp("connected_at").defaultNow(),
+  sandbox: boolean("sandbox").notNull().default(true),
+});
+
+export const aiSuggestions = pgTable("ai_suggestions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  timeRange: text("time_range").notNull(), // Will store as ISO range
+  contextHash: text("context_hash").notNull(),
+  suggestions: jsonb("suggestions").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const alerts = pgTable("alerts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  kind: text("kind").notNull(),
+  message: text("message").notNull(),
+  detectedAt: timestamp("detected_at").defaultNow(),
+  resolvedAt: timestamp("resolved_at"),
+  action: jsonb("action"),
+});
+
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
   createdAt: true,
@@ -95,6 +123,21 @@ export const insertSuggestionSchema = createInsertSchema(suggestions).omit({
 export const insertCostHistorySchema = createInsertSchema(costHistory).omit({
   id: true,
   createdAt: true,
+});
+
+export const insertCloudConnectionSchema = createInsertSchema(cloudConnections).omit({
+  id: true,
+  connectedAt: true,
+});
+
+export const insertAiSuggestionSchema = createInsertSchema(aiSuggestions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertAlertSchema = createInsertSchema(alerts).omit({
+  id: true,
+  detectedAt: true,
 });
 
 // Real-time metrics types for SSE streaming
@@ -138,3 +181,9 @@ export type InsertSuggestion = z.infer<typeof insertSuggestionSchema>;
 export type Suggestion = typeof suggestions.$inferSelect;
 export type InsertCostHistory = z.infer<typeof insertCostHistorySchema>;
 export type CostHistory = typeof costHistory.$inferSelect;
+export type InsertCloudConnection = z.infer<typeof insertCloudConnectionSchema>;
+export type CloudConnection = typeof cloudConnections.$inferSelect;
+export type InsertAiSuggestion = z.infer<typeof insertAiSuggestionSchema>;
+export type AiSuggestion = typeof aiSuggestions.$inferSelect;
+export type InsertAlert = z.infer<typeof insertAlertSchema>;
+export type Alert = typeof alerts.$inferSelect;

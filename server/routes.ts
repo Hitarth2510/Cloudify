@@ -259,6 +259,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ====== CLOUD CONNECTION MANAGEMENT ======
+
+  /**
+   * POST /api/cloud/connect - Save cloud provider connection (sandbox mode)
+   */
+  app.post("/api/cloud/connect", authenticateJWT, async (req, res) => {
+    try {
+      const { provider, apiKeyMasked, region } = req.body;
+      const userId = (req as any).user.userId;
+
+      // Validate input
+      if (!provider || !['aws', 'gcp', 'azure'].includes(provider)) {
+        return res.status(400).json({ message: 'Invalid provider' });
+      }
+
+      // Check if connection already exists
+      const { data: existingConnection } = await supabase
+        .from('cloud_connections')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('provider', provider)
+        .single();
+
+      if (existingConnection) {
+        // Update existing connection
+        const { error } = await supabase
+          .from('cloud_connections')
+          .update({
+            api_key_masked: apiKeyMasked,
+            connected_at: new Date().toISOString(),
+            sandbox: true
+          })
+          .eq('id', existingConnection.id);
+
+        if (error) {
+          console.error('❌ Failed to update cloud connection:', error.message);
+          return res.status(500).json({ message: 'Failed to update connection' });
+        }
+      } else {
+        // Create new connection
+        const { error } = await supabase
+          .from('cloud_connections')
+          .insert({
+            user_id: userId,
+            provider,
+            api_key_masked: apiKeyMasked,
+            sandbox: true
+          });
+
+        if (error) {
+          console.error('❌ Failed to save cloud connection:', error.message);
+          return res.status(500).json({ message: 'Failed to save connection' });
+        }
+      }
+
+      res.json({ 
+        message: 'Cloud connection saved successfully',
+        sandbox: true
+      });
+
+    } catch (error: any) {
+      console.error('❌ Cloud connection error:', error.message);
+      res.status(500).json({ message: 'Failed to save cloud connection' });
+    }
+  });
+
+  /**
+   * GET /api/cloud/connections - Get user's cloud provider connections
+   */
+  app.get("/api/cloud/connections", authenticateJWT, async (req, res) => {
+    try {
+      const userId = (req as any).user.userId;
+
+      const { data: connections, error } = await supabase
+        .from('cloud_connections')
+        .select('*')
+        .eq('user_id', userId)
+        .order('connected_at', { ascending: false });
+
+      if (error) {
+        console.error('❌ Failed to fetch cloud connections:', error.message);
+        return res.status(500).json({ message: 'Failed to fetch connections' });
+      }
+
+      res.json({ connections: connections || [] });
+
+    } catch (error: any) {
+      console.error('❌ Cloud connections error:', error.message);
+      res.status(500).json({ message: 'Failed to fetch connections' });
+    }
+  });
+
   // ====== PROTECTED ROUTES (require authentication) ======
 
   /**
