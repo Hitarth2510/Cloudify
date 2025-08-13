@@ -15,6 +15,7 @@ type AppAction =
   | { type: 'TOGGLE_OPTIMIZATIONS' }
   | { type: 'TOGGLE_THEME' }
   | { type: 'SET_AUTHENTICATED'; payload: boolean }
+  | { type: 'SET_CLOUD_API_CONNECTED'; payload: boolean }
   | { type: 'SHOW_AUTH_MODAL'; payload: boolean }
   | { type: 'SHOW_ONBOARDING_MODAL'; payload: boolean }
   | { type: 'TRIGGER_SCENARIO'; payload: { scenario: 'idle-ec2' | 'oversized-db' | 'budget-alert'; timestamp: number } };
@@ -25,6 +26,7 @@ const initialState: AppState = {
   optimizationsApplied: false,
   isDarkMode: false,
   isAuthenticated: false,
+  cloudApiConnected: false,
   showAuthModal: true,
   showOnboardingModal: false,
   lastScenario: null,
@@ -48,6 +50,11 @@ function appReducer(state: AppState, action: AppAction): AppState {
       return { 
         ...state, 
         isAuthenticated: action.payload
+      };
+    case 'SET_CLOUD_API_CONNECTED':
+      return { 
+        ...state, 
+        cloudApiConnected: action.payload
       };
     case 'SHOW_AUTH_MODAL':
       return { ...state, showAuthModal: action.payload };
