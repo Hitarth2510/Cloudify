@@ -19,6 +19,11 @@ import MetricsChart from '@/components/MetricsChart';
 import InstancesTable from '@/components/InstancesTable';
 import { DatabaseSetup } from '@/components/DatabaseSetup';
 import { useSupabaseStream } from '@/hooks/useSupabaseStream';
+import PerformanceChart from '@/components/charts/PerformanceChart';
+import CostChart from '@/components/charts/CostChart';
+import ProviderChart from '@/components/charts/ProviderChart';
+import NetworkChart from '@/components/charts/NetworkChart';
+import AISidebar from '@/components/AISidebar';
 
 interface DashboardProps {
   onShowToast: (message: string, type: 'success' | 'info' | 'warning' | 'error') => void;
@@ -77,8 +82,10 @@ export function Dashboard({ onShowToast }: DashboardProps) {
     : 0;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="flex h-[calc(100vh-4rem)]">
+      {/* Main Dashboard Content */}
+      <div className="flex-1 bg-gray-50 dark:bg-gray-900 overflow-auto">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -264,6 +271,21 @@ export function Dashboard({ onShowToast }: DashboardProps) {
           </Card>
         </motion.div>
 
+        {/* Enhanced Charts Grid */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="mb-8"
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <PerformanceChart />
+            <CostChart />
+            <ProviderChart />
+            <NetworkChart />
+          </div>
+        </motion.div>
+
         {/* Status Footer */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -277,7 +299,11 @@ export function Dashboard({ onShowToast }: DashboardProps) {
             All costs in Indian Rupees (₹)
           </p>
         </motion.div>
+        </div>
       </div>
+
+      {/* AI Sidebar */}
+      <AISidebar />
     </div>
   );
 }

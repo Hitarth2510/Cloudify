@@ -1,0 +1,71 @@
+{
+  "task": "Enhance CloudPilot AI dashboard by integrating Gemini AI for suggestions, replacing old charts with diverse realistic charts, adding dummy cloud service API connection on login, and fully connecting the dashboard with the Supabase database for real-world readiness.",
+  "tech_stack": {
+    "frontend": "Next.js 14 App Router + TypeScript + TailwindCSS + shadcn/ui",
+    "backend": "Next.js API routes + Supabase client",
+    "ai": "Google Gemini API",
+    "charts": "React Chart.js 2 and Recharts",
+    "database": "Supabase (PostgreSQL)"
+  },
+  "steps": [
+    {
+      "step": 1,
+      "description": "Gemini AI integration for cost optimization suggestions",
+      "details": [
+        "Create `/api/ai/suggestions` endpoint.",
+        "Fetch live cost and usage metrics from Supabase for the logged-in user.",
+        "Send structured JSON data (CPU, memory, network, cost_inr, provider) to Gemini API.",
+        "Gemini responds with optimization suggestions in plain language.",
+        "Display AI suggestions in a sidebar panel on the dashboard."
+      ]
+    },
+    {
+      "step": 2,
+      "description": "Replace existing single chart with multiple realistic charts",
+      "details": [
+        "Use Chart.js and Recharts to create:",
+        "1. Line chart for CPU & Memory usage over time",
+        "2. Bar chart for per-instance cost comparison",
+        "3. Pie chart for cost distribution across AWS/GCP/Azure",
+        "4. Area chart for network in/out traffic trends",
+        "Fetch all data from Supabase's `cloud_metrics` table in real-time."
+      ]
+    },
+    {
+      "step": 3,
+      "description": "Dummy cloud API connection on login",
+      "details": [
+        "On successful login, redirect to `/connect` page.",
+        "Prompt user to enter a dummy API key (simulate AWS/GCP/Azure key entry).",
+        "Store the API key in local state (not DB) for simulation.",
+        "After entering, show a 'Connecting to cloud services...' animation for 2–3 seconds before loading the dashboard."
+      ]
+    },
+    {
+      "step": 4,
+      "description": "Full DB integration for realism",
+      "details": [
+        "All charts and AI suggestions should fetch data from Supabase tables (`users`, `cloud_metrics`).",
+        "Filter metrics based on logged-in user's `user_id`.",
+        "Update dashboard charts every 5–10 seconds with Supabase real-time subscriptions to mimic cloud monitoring.",
+        "Ensure cost values are displayed in INR."
+      ]
+    },
+    {
+      "step": 5,
+      "description": "Security & polish",
+      "details": [
+        "Only authenticated users can access `/dashboard` and `/api` routes.",
+        "Handle errors gracefully with loading spinners and error messages.",
+        "Ensure Gemini API key is stored securely in server-side env variables."
+      ]
+    }
+  ],
+  "acceptance_criteria": [
+    "On login, user enters dummy API key and sees a realistic 'cloud connecting' animation.",
+    "Dashboard loads with multiple charts (line, bar, pie, area) showing Supabase data.",
+    "Gemini AI sidebar shows actionable cloud optimization suggestions based on live DB data.",
+    "Charts update automatically every 5–10 seconds from DB.",
+    "System feels like a real cloud monitoring SaaS product."
+  ]
+}

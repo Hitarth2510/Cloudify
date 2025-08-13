@@ -649,6 +649,203 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ====== AI ROUTES ======
+  
+  /**
+   * GET /api/ai/suggestions - Generate AI optimization suggestions (protected)
+   */
+  app.get("/api/ai/suggestions", authenticateJWT, async (req, res) => {
+    try {
+      const user = (req as any).user as JWTPayload;
+      const userId = user.userId;
+
+      // Fetch recent metrics data for the authenticated user
+      const hoursBack = 24; // Last 24 hours
+      const cutoffTime = new Date(Date.now() - hoursBack * 60 * 60 * 1000).toISOString();
+
+      const { data: metrics, error } = await supabase
+        .from('cloud_metrics')
+        .select('*')
+        .eq('user_id', userId)
+        .gte('timestamp', cutoffTime)
+        .order('timestamp', { ascending: false });
+
+      if (error) {
+        console.error('❌ Failed to fetch metrics for AI analysis:', error.message);
+        return res.status(500).json({
+          message: 'Failed to fetch metrics data',
+          error: error.message
+        });
+      }
+
+      if (!metrics || metrics.length === 0) {
+        return res.status(200).json({
+          suggestions: [],
+          message: 'No metrics data available for analysis. Please ensure your cloud resources are connected and generating data.'
+        });
+      }
+
+      // Aggregate metrics data for AI analysis
+      const totalInstances = new Set(metrics.map(m => m.instance_id)).size;
+      const totalCostINR = metrics.reduce((sum, m) => sum + m.cost_inr, 0);
+      const avgCpuUsage = metrics.reduce((sum, m) => sum + m.cpu, 0) / metrics.length;
+      const avgMemoryUsage = metrics.reduce((sum, m) => sum + m.memory, 0) / metrics.length;
+      const avgNetworkIn = metrics.reduce((sum, m) => sum + m.network_in, 0) / metrics.length;
+      const avgNetworkOut = metrics.reduce((sum, m) => sum + m.network_out, 0) / metrics.length;
+
+      // Calculate provider costs
+      const providerCosts = {
+        aws: metrics.filter(m => m.provider === 'aws').reduce((sum, m) => sum + m.cost_inr, 0),
+        gcp: metrics.filter(m => m.provider === 'gcp').reduce((sum, m) => sum + m.cost_inr, 0),
+        azure: metrics.filter(m => m.provider === 'azure').reduce((sum, m) => sum + m.cost_inr, 0)
+      };
+
+      // Find top costly instances
+      const instanceCosts = new Map<string, { provider: string; totalCost: number; avgCpu: number; avgMemory: number }>();
+      
+      metrics.forEach(metric => {
+        const key = metric.instance_id;
+        if (!instanceCosts.has(key)) {
+          instanceCosts.set(key, {
+            provider: metric.provider,
+            totalCost: 0,
+            avgCpu: 0,
+            avgMemory: 0
+          });
+        }
+        const instance = instanceCosts.get(key)!;
+        instance.totalCost += metric.cost_inr;
+        instance.avgCpu += metric.cpu;
+        instance.avgMemory += metric.memory;
+      });
+
+      // Calculate averages and sort by cost
+      const topCostlyInstances = Array.from(instanceCosts.entries())
+        .map(([instanceId, data]) => {
+          const instanceMetrics = metrics.filter(m => m.instance_id === instanceId);
+          return {
+            instanceId,
+            provider: data.provider,
+            costINR: data.totalCost,
+            cpu: data.avgCpu / instanceMetrics.length,
+            memory: data.avgMemory / instanceMetrics.length
+          };
+        })
+        .sort((a, b) => b.costINR - a.costINR)
+        .slice(0, 5);
+
+      const metricsData = {
+        totalInstances,
+        totalCostINR,
+        avgCpuUsage,
+        avgMemoryUsage,
+        avgNetworkIn,
+        avgNetworkOut,
+        providerCosts,
+        topCostlyInstances,
+        timeRange: `Last ${hoursBack} hours`
+      };
+
+      console.log('🤖 Generating AI suggestions for user:', userId);
+
+      // Import Gemini function dynamically
+      const { generateOptimizationSuggestions } = await import('./lib/gemini.js');
+      const suggestions = await generateOptimizationSuggestions(metricsData);
+
+      console.log('✅ Generated', suggestions.length, 'AI suggestions');
+
+      res.json({
+        suggestions,
+        metricsData: {
+          totalInstances,
+          totalCostINR: Math.round(totalCostINR),
+          avgCpuUsage: Math.round(avgCpuUsage * 10) / 10,
+          avgMemoryUsage: Math.round(avgMemoryUsage * 10) / 10,
+          timeRange: metricsData.timeRange
+        },
+        generatedAt: new Date().toISOString()
+      });
+
+    } catch (error: any) {
+      console.error('❌ AI suggestions generation failed:', error.message);
+      res.status(500).json({
+        message: 'Failed to generate optimization suggestions',
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * GET /api/ai/status - Check AI connection status
+   */
+  app.get("/api/ai/status", async (req, res) => {
+    try {
+      // Import Gemini function dynamically
+      const { testGeminiConnection } = await import('./lib/gemini.js');
+      const isConnected = await testGeminiConnection();
+      
+      res.json({
+        connected: isConnected,
+        provider: 'Google Gemini',
+        model: 'gemini-1.5-flash',
+        capabilities: [
+          'Cost optimization analysis',
+          'Resource right-sizing recommendations',
+          'Multi-cloud strategy suggestions',
+          'Performance optimization insights'
+        ]
+      });
+    } catch (error: any) {
+      console.error('❌ AI status check failed:', error.message);
+      res.status(500).json({
+        connected: false,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * GET /api/stream/latest-metrics - Get latest metrics for authenticated user
+   */
+  app.get("/api/stream/latest-metrics", authenticateJWT, async (req, res) => {
+    try {
+      const user = (req as any).user as JWTPayload;
+      const userId = user.userId;
+
+      // Get recent metrics (last 2 hours)
+      const cutoffTime = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+
+      const { data: metrics, error } = await supabase
+        .from('cloud_metrics')
+        .select('*')
+        .eq('user_id', userId)
+        .gte('timestamp', cutoffTime)
+        .order('timestamp', { ascending: true });
+
+      if (error) {
+        console.error('❌ Failed to fetch latest metrics:', error.message);
+        return res.status(500).json({
+          message: 'Failed to fetch metrics',
+          error: error.message
+        });
+      }
+
+      res.json({
+        data: metrics || [],
+        count: metrics?.length || 0,
+        timeRange: '2 hours',
+        lastUpdated: new Date().toISOString()
+      });
+
+    } catch (error: any) {
+      console.error('❌ Latest metrics error:', error.message);
+      res.status(500).json({
+        message: 'Failed to fetch latest metrics',
+        error: error.message
+      });
+    }
+  });
+
   const server = createServer(app);
   return server;
 }
