@@ -1,0 +1,1041 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloudify - Smart Cloud Cost Optimization</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        'sans': ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8'
+                        }
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-in-out',
+                        'slide-up': 'slideUp 0.3s ease-out',
+                        'bounce-in': 'bounceIn 0.6s ease-out'
+                    }
+                }
+            },
+            darkMode: 'class'
+        }
+    </script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 transition-colors duration-300">
+    <!-- @COMPONENT: AuthModal -->
+    <div id="authModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center">
+        <div class="bg-white dark:bg-slate-800 rounded-xl p-8 max-w-md w-full mx-4 animate-bounce-in">
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 bg-primary-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-cloud text-white text-2xl"></i>
+                </div>
+                <h2 class="text-2xl font-bold mb-2">Welcome to Cloudify</h2>
+                <p class="text-slate-600 dark:text-slate-400">Smart Cloud Cost Optimization</p>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2">Email</label>
+                    <input type="email" class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-slate-700" placeholder="Enter your email">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Password</label>
+                    <input type="password" class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-slate-700" placeholder="Enter your password">
+                </div>
+                <button onclick="completeAuth()" class="w-full bg-primary-500 hover:bg-primary-600 text-white py-2 px-4 rounded-lg transition-colors duration-200 font-medium">
+                    Sign In
+                </button>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-400">
+                    New to Cloudify? <span class="text-primary-500 cursor-pointer hover:underline">Create an account</span>
+                </p>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: AuthModal -->
+
+    <!-- @COMPONENT: OnboardingModal -->
+    <div id="onboardingModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center">
+        <div class="bg-white dark:bg-slate-800 rounded-xl p-8 max-w-md w-full mx-4 animate-slide-up">
+            <h2 class="text-2xl font-bold mb-6 text-center">Connect Your Cloud Provider</h2>
+            
+            <div class="space-y-4 mb-6">
+                <div class="border-2 border-slate-200 dark:border-slate-600 rounded-lg p-4 cursor-pointer hover:border-primary-500 transition-colors duration-200" onclick="selectProvider('aws')">
+                    <div class="flex items-center">
+                        <img src="https://images.unsplash.com/photo-1606868306217-dbf5046868d2?ixlib=rb-4.0.3&w=40&h=40&fit=crop" alt="AWS" class="w-10 h-10 rounded mr-3">
+                        <div>
+                            <h3 class="font-medium">Amazon Web Services</h3>
+                            <p class="text-sm text-slate-600 dark:text-slate-400">Connect your AWS account</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="border-2 border-slate-200 dark:border-slate-600 rounded-lg p-4 cursor-pointer hover:border-primary-500 transition-colors duration-200" onclick="selectProvider('gcp')">
+                    <div class="flex items-center">
+                        <img src="https://images.unsplash.com/photo-1590402494682-cd3fb53b1f70?ixlib=rb-4.0.3&w=40&h=40&fit=crop" alt="GCP" class="w-10 h-10 rounded mr-3">
+                        <div>
+                            <h3 class="font-medium">Google Cloud Platform</h3>
+                            <p class="text-sm text-slate-600 dark:text-slate-400">Connect your GCP project</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="border-2 border-slate-200 dark:border-slate-600 rounded-lg p-4 cursor-pointer hover:border-primary-500 transition-colors duration-200" onclick="selectProvider('azure')">
+                    <div class="flex items-center">
+                        <img src="https://images.unsplash.com/photo-1558494949-ef010cbdcc31?ixlib=rb-4.0.3&w=40&h=40&fit=crop" alt="Azure" class="w-10 h-10 rounded mr-3">
+                        <div>
+                            <h3 class="font-medium">Microsoft Azure</h3>
+                            <p class="text-sm text-slate-600 dark:text-slate-400">Connect your Azure subscription</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <button onclick="completeOnboarding()" class="w-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-400 py-2 px-4 rounded-lg transition-colors duration-200 font-medium">
+                Skip for now - Use demo data
+            </button>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: OnboardingModal -->
+
+    <!-- @COMPONENT: Navigation -->
+    <nav class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0 flex items-center">
+                        <div class="w-8 h-8 bg-primary-500 rounded-lg flex items-center justify-center mr-3">
+                            <i class="fas fa-cloud text-white"></i>
+                        </div>
+                        <span class="text-xl font-bold">Cloudify</span>
+                    </div>
+                    <div class="ml-10 flex space-x-8">
+                        <a href="#" onclick="showPage('dashboard')" class="text-primary-500 border-b-2 border-primary-500 px-3 py-2 text-sm font-medium">Dashboard</a>
+                        <a href="#" onclick="showPage('resources')" class="text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 px-3 py-2 text-sm font-medium">Resources</a>
+                        <a href="#" onclick="showPage('suggestions')" class="text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 px-3 py-2 text-sm font-medium">Suggestions</a>
+                        <a href="#" onclick="showPage('alerts')" class="text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 px-3 py-2 text-sm font-medium">Alerts</a>
+                        <a href="#" onclick="showPage('settings')" class="text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 px-3 py-2 text-sm font-medium">Settings</a>
+                    </div>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <select id="providerSelector" onchange="switchProvider(this.value)" class="bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1 text-sm">
+                        <option value="all">All Providers</option>
+                        <option value="aws">AWS</option>
+                        <option value="gcp">GCP</option>
+                        <option value="azure">Azure</option>
+                    </select>
+                    
+                    <button onclick="toggleTheme()" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors duration-200">
+                        <i class="fas fa-moon dark:hidden"></i>
+                        <i class="fas fa-sun hidden dark:inline"></i>
+                    </button>
+                    
+                    <span class="text-sm text-slate-600 dark:text-slate-400">Last updated: <span data-bind="lastUpdated">2 min ago</span></span>
+                    
+                    <div class="w-8 h-8 bg-primary-500 rounded-full flex items-center justify-center">
+                        <span class="text-white text-sm font-medium" data-bind="user.initials">JD</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+    <!-- @END_COMPONENT: Navigation -->
+
+    <!-- @COMPONENT: DashboardPage -->
+    <div id="dashboardPage" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 animate-fade-in">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-slate-600 dark:text-slate-400">Total Monthly Spend</p>
+                        <p class="text-2xl font-bold text-slate-900 dark:text-slate-100" data-bind="totalSpend">$12,847</p>
+                        <p class="text-sm text-red-500"><i class="fas fa-arrow-up mr-1"></i>23% vs last month</p>
+                    </div>
+                    <div class="w-12 h-12 bg-blue-100 dark:bg-blue-900 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-dollar-sign text-blue-600 dark:text-blue-400"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 animate-fade-in">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-slate-600 dark:text-slate-400">Projected Savings (if applied)</p>
+                        <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400" data-bind="projectedSavings">$2,341</p>
+                        <p class="text-sm text-emerald-500"><i class="fas fa-arrow-down mr-1"></i>18% potential reduction</p>
+                    </div>
+                    <div class="w-12 h-12 bg-emerald-100 dark:bg-emerald-900 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-piggy-bank text-emerald-600 dark:text-emerald-400"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 animate-fade-in">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-slate-600 dark:text-slate-400">Cloud Health Score</p>
+                        <p class="text-2xl font-bold text-amber-600 dark:text-amber-400" data-bind="healthScore">73/100</p>
+                        <p class="text-sm text-amber-500"><i class="fas fa-exclamation-triangle mr-1"></i>Room for improvement</p>
+                    </div>
+                    <div class="w-12 h-12 bg-amber-100 dark:bg-amber-900 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-heart-pulse text-amber-600 dark:text-amber-400"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 animate-fade-in">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-slate-600 dark:text-slate-400">Active Alerts</p>
+                        <p class="text-2xl font-bold text-red-600 dark:text-red-400" data-bind="activeAlerts">7</p>
+                        <p class="text-sm text-red-500"><i class="fas fa-bell mr-1"></i>Requires attention</p>
+                    </div>
+                    <div class="w-12 h-12 bg-red-100 dark:bg-red-900 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-exclamation-circle text-red-600 dark:text-red-400"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cost Trend Chart and Savings Simulation -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+            <div class="lg:col-span-2 bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-lg font-semibold">30-Day Cost Trend</h3>
+                    <div class="flex items-center space-x-2">
+                        <span class="text-sm text-slate-600 dark:text-slate-400">Provider:</span>
+                        <select class="bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded px-2 py-1 text-sm">
+                            <option>All</option>
+                            <option>AWS</option>
+                            <option>GCP</option>
+                            <option>Azure</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="costChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
+                <h3 class="text-lg font-semibold mb-6">Savings Simulation</h3>
+                
+                <div class="space-y-6">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-sm font-medium">Apply suggested optimizations</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="savingsToggle" class="sr-only peer" onchange="toggleSavingsSimulation()">
+                                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 dark:peer-focus:ring-primary-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary-600"></div>
+                            </label>
+                        </div>
+                        <p class="text-xs text-slate-600 dark:text-slate-400">Immediately see projected impact</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="flex justify-between">
+                            <span class="text-sm">Current monthly cost:</span>
+                            <span class="font-medium" data-bind="currentCost">$12,847</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-sm">Potential savings:</span>
+                            <span class="font-medium text-emerald-600 dark:text-emerald-400" data-bind="potentialSavings">-$2,341</span>
+                        </div>
+                        <hr class="border-slate-200 dark:border-slate-700">
+                        <div class="flex justify-between font-semibold">
+                            <span>Optimized cost:</span>
+                            <span class="text-emerald-600 dark:text-emerald-400" data-bind="optimizedCost">$10,506</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <h4 class="text-sm font-medium">Top Opportunities:</h4>
+                        <div class="space-y-1">
+                            <div class="text-xs bg-slate-100 dark:bg-slate-700 rounded p-2">
+                                <i class="fas fa-server mr-1"></i> 3 idle EC2 instances - $340/mo
+                            </div>
+                            <div class="text-xs bg-slate-100 dark:bg-slate-700 rounded p-2">
+                                <i class="fas fa-database mr-1"></i> Oversized RDS - $450/mo
+                            </div>
+                            <div class="text-xs bg-slate-100 dark:bg-slate-700 rounded p-2">
+                                <i class="fas fa-hdd mr-1"></i> Unused storage - $280/mo
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 mb-8">
+            <h3 class="text-lg font-semibold mb-4">Quick Actions</h3>
+            <div class="flex flex-wrap gap-4">
+                <button onclick="runFullScan()" class="bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg transition-colors duration-200 flex items-center">
+                    <i class="fas fa-search mr-2"></i> Run Full Scan
+                </button>
+                <button onclick="downloadReport()" class="bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 px-4 py-2 rounded-lg transition-colors duration-200 flex items-center">
+                    <i class="fas fa-download mr-2"></i> Download Report (PDF)
+                </button>
+                <button onclick="setBudget()" class="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-lg transition-colors duration-200 flex items-center">
+                    <i class="fas fa-calculator mr-2"></i> Set Budget
+                </button>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: DashboardPage -->
+
+    <!-- @COMPONENT: ResourcesPage -->
+    <div id="resourcesPage" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 hidden">
+        <div class="mb-8">
+            <h1 class="text-2xl font-bold mb-4">Cloud Resources</h1>
+            <div class="flex flex-col sm:flex-row gap-4 mb-6">
+                <div class="flex-1">
+                    <input type="text" placeholder="Search resources..." class="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-slate-800">
+                </div>
+                <select class="px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800">
+                    <option>All Types</option>
+                    <option>EC2</option>
+                    <option>RDS</option>
+                    <option>S3</option>
+                    <option>Lambda</option>
+                </select>
+                <select class="px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800">
+                    <option>All Status</option>
+                    <option>Idle</option>
+                    <option>Oversized</option>
+                    <option>Healthy</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-slate-50 dark:bg-slate-700">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Resource</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Provider</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Type</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">CPU %</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Memory %</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Monthly Cost</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Status</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700">
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-sm font-medium">web-server-01</div>
+                                <div class="text-sm text-slate-500 dark:text-slate-400">i-0ab123def456</div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex items-center">
+                                    <img src="https://images.unsplash.com/photo-1606868306217-dbf5046868d2?ixlib=rb-4.0.3&w=20&h=20&fit=crop" alt="AWS" class="w-5 h-5 rounded mr-2">
+                                    AWS
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">EC2 t3.medium</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">2%</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">15%</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">$147</td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200">
+                                    Idle
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                <button onclick="simulateStop('web-server-01')" class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300">Simulate Stop</button>
+                            </td>
+                        </tr>
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700">
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-sm font-medium">db-primary</div>
+                                <div class="text-sm text-slate-500 dark:text-slate-400">db-cluster-01</div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex items-center">
+                                    <img src="https://images.unsplash.com/photo-1606868306217-dbf5046868d2?ixlib=rb-4.0.3&w=20&h=20&fit=crop" alt="AWS" class="w-5 h-5 rounded mr-2">
+                                    AWS
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">RDS db.r5.xlarge</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">25%</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">28%</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">$892</td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200">
+                                    Oversized
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                <button onclick="simulateDownsize('db-primary')" class="text-amber-600 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-300">Simulate Downsize</button>
+                            </td>
+                        </tr>
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700">
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-sm font-medium">api-server</div>
+                                <div class="text-sm text-slate-500 dark:text-slate-400">vm-prod-001</div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex items-center">
+                                    <img src="https://images.unsplash.com/photo-1590402494682-cd3fb53b1f70?ixlib=rb-4.0.3&w=20&h=20&fit=crop" alt="GCP" class="w-5 h-5 rounded mr-2">
+                                    GCP
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">Compute Engine n1-standard-4</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">78%</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">65%</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">$324</td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200">
+                                    Healthy
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                <button class="text-slate-400 cursor-not-allowed">No Action</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: ResourcesPage -->
+
+    <!-- @COMPONENT: SuggestionsPage -->
+    <div id="suggestionsPage" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 hidden">
+        <div class="mb-8">
+            <h1 class="text-2xl font-bold mb-4">AI-Powered Suggestions</h1>
+            <div class="flex flex-col sm:flex-row gap-4 mb-6">
+                <select class="px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800">
+                    <option>All Providers</option>
+                    <option>AWS</option>
+                    <option>GCP</option>
+                    <option>Azure</option>
+                </select>
+                <select class="px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800">
+                    <option>Sort by Savings</option>
+                    <option>Sort by Priority</option>
+                    <option>Sort by Date</option>
+                </select>
+                <select class="px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800">
+                    <option>All Severity</option>
+                    <option>High</option>
+                    <option>Medium</option>
+                    <option>Low</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="space-y-4">
+            <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 border-l-4 border-l-red-500">
+                <div class="flex items-start justify-between">
+                    <div class="flex-1">
+                        <div class="flex items-center mb-2">
+                            <span class="px-2 py-1 bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200 text-xs font-medium rounded">High Priority</span>
+                            <span class="ml-2 text-sm text-slate-600 dark:text-slate-400">AWS</span>
+                        </div>
+                        <h3 class="text-lg font-medium mb-2">Terminate idle EC2 instance (i-0ab123def456)</h3>
+                        <p class="text-slate-600 dark:text-slate-400 mb-4">This instance has been idle for 7 days with CPU usage under 2%. Last activity detected on March 15th.</p>
+                        <div class="flex items-center text-emerald-600 dark:text-emerald-400 font-medium">
+                            <i class="fas fa-piggy-bank mr-2"></i>
+                            Projected savings: $147/month
+                        </div>
+                    </div>
+                    <div class="flex space-x-2 ml-4">
+                        <button onclick="simulateSuggestion('idle-ec2')" class="bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg transition-colors duration-200">Simulate</button>
+                        <button onclick="applySuggestion('idle-ec2')" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg transition-colors duration-200">Mark as Applied</button>
+                        <button class="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300 px-4 py-2 rounded-lg transition-colors duration-200">View Impact</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 border-l-4 border-l-amber-500">
+                <div class="flex items-start justify-between">
+                    <div class="flex-1">
+                        <div class="flex items-center mb-2">
+                            <span class="px-2 py-1 bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200 text-xs font-medium rounded">Medium Priority</span>
+                            <span class="ml-2 text-sm text-slate-600 dark:text-slate-400">AWS</span>
+                        </div>
+                        <h3 class="text-lg font-medium mb-2">Downsize RDS instance (db-cluster-01)</h3>
+                        <p class="text-slate-600 dark:text-slate-400 mb-4">Current utilization is 28% CPU and 25% memory. You can safely downgrade from db.r5.xlarge to db.r5.large.</p>
+                        <div class="flex items-center text-emerald-600 dark:text-emerald-400 font-medium">
+                            <i class="fas fa-piggy-bank mr-2"></i>
+                            Projected savings: $447/month
+                        </div>
+                    </div>
+                    <div class="flex space-x-2 ml-4">
+                        <button onclick="simulateSuggestion('oversized-rds')" class="bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg transition-colors duration-200">Simulate</button>
+                        <button onclick="applySuggestion('oversized-rds')" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg transition-colors duration-200">Mark as Applied</button>
+                        <button class="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300 px-4 py-2 rounded-lg transition-colors duration-200">View Impact</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 border-l-4 border-l-blue-500">
+                <div class="flex items-start justify-between">
+                    <div class="flex-1">
+                        <div class="flex items-center mb-2">
+                            <span class="px-2 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 text-xs font-medium rounded">Low Priority</span>
+                            <span class="ml-2 text-sm text-slate-600 dark:text-slate-400">GCP</span>
+                        </div>
+                        <h3 class="text-lg font-medium mb-2">Remove unused persistent disks</h3>
+                        <p class="text-slate-600 dark:text-slate-400 mb-4">Found 3 unattached persistent disks that haven't been used in 30+ days. Consider backing up data and removing them.</p>
+                        <div class="flex items-center text-emerald-600 dark:text-emerald-400 font-medium">
+                            <i class="fas fa-piggy-bank mr-2"></i>
+                            Projected savings: $156/month
+                        </div>
+                    </div>
+                    <div class="flex space-x-2 ml-4">
+                        <button onclick="simulateSuggestion('unused-storage')" class="bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg transition-colors duration-200">Simulate</button>
+                        <button onclick="applySuggestion('unused-storage')" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg transition-colors duration-200">Mark as Applied</button>
+                        <button class="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300 px-4 py-2 rounded-lg transition-colors duration-200">View Impact</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: SuggestionsPage -->
+
+    <!-- @COMPONENT: AlertsPage -->
+    <div id="alertsPage" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 hidden">
+        <div class="mb-8">
+            <h1 class="text-2xl font-bold mb-4">Alerts & Forecast</h1>
+        </div>
+
+        <!-- Budget Alert -->
+        <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 mb-8">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold">Budget Alert</h3>
+                <span class="px-2 py-1 bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200 text-sm font-medium rounded">82% Used</span>
+            </div>
+            <p class="text-slate-600 dark:text-slate-400 mb-4">You've used 82% of your $15,000 monthly budget</p>
+            <div class="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-3 mb-4">
+                <div class="bg-red-500 h-3 rounded-full" style="width: 82%"></div>
+            </div>
+            <div class="flex justify-between text-sm text-slate-600 dark:text-slate-400">
+                <span>$12,300 used</span>
+                <span>$2,700 remaining</span>
+            </div>
+        </div>
+
+        <!-- Forecast Widget -->
+        <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 mb-8">
+            <div class="flex items-center justify-between mb-6">
+                <h3 class="text-lg font-semibold">30-Day Forecast</h3>
+                <div class="flex items-center space-x-4">
+                    <label class="flex items-center space-x-2">
+                        <input type="checkbox" id="showOptimizations" class="rounded border-slate-300 dark:border-slate-600" onchange="toggleForecastOptimizations()">
+                        <span class="text-sm">With optimizations</span>
+                    </label>
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="forecastChart"></canvas>
+            </div>
+            <div class="grid grid-cols-2 gap-4 mt-6">
+                <div class="text-center">
+                    <p class="text-sm text-slate-600 dark:text-slate-400">Projected (current trend)</p>
+                    <p class="text-xl font-bold text-red-600 dark:text-red-400">$18,450</p>
+                </div>
+                <div class="text-center">
+                    <p class="text-sm text-slate-600 dark:text-slate-400">With optimizations</p>
+                    <p class="text-xl font-bold text-emerald-600 dark:text-emerald-400">$14,100</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Notification Center -->
+        <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
+            <h3 class="text-lg font-semibold mb-4">Notification Settings</h3>
+            <div class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h4 class="font-medium">Slack Notifications</h4>
+                        <p class="text-sm text-slate-600 dark:text-slate-400">Send alerts to #cloudify-alerts channel</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" checked class="sr-only peer">
+                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 dark:peer-focus:ring-primary-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary-600"></div>
+                    </label>
+                </div>
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h4 class="font-medium">Email Reports</h4>
+                        <p class="text-sm text-slate-600 dark:text-slate-400">Weekly cost optimization summary</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" checked class="sr-only peer">
+                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 dark:peer-focus:ring-primary-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary-600"></div>
+                    </label>
+                </div>
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h4 class="font-medium">Budget Alerts</h4>
+                        <p class="text-sm text-slate-600 dark:text-slate-400">Alert when 80% of budget is reached</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" checked class="sr-only peer">
+                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 dark:peer-focus:ring-primary-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary-600"></div>
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: AlertsPage -->
+
+    <!-- @COMPONENT: SettingsPage -->
+    <div id="settingsPage" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 hidden">
+        <div class="mb-8">
+            <h1 class="text-2xl font-bold mb-4">Settings & Integrations</h1>
+        </div>
+
+        <!-- Cloud Provider Integration -->
+        <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 mb-8">
+            <h3 class="text-lg font-semibold mb-4">Cloud Provider Integration</h3>
+            <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 mb-6">
+                <div class="flex items-start">
+                    <i class="fas fa-info-circle text-blue-500 mt-1 mr-3"></i>
+                    <div>
+                        <h4 class="font-medium text-blue-800 dark:text-blue-200 mb-1">Demo Mode Active</h4>
+                        <p class="text-blue-700 dark:text-blue-300 text-sm">
+                            To connect real AWS/GCP/Azure accounts, we will request read-only billing & monitoring roles. 
+                            For the hackathon demo, we use sample data.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div class="border border-slate-200 dark:border-slate-700 rounded-lg p-4">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <img src="https://images.unsplash.com/photo-1606868306217-dbf5046868d2?ixlib=rb-4.0.3&w=32&h=32&fit=crop" alt="AWS" class="w-8 h-8 rounded mr-3">
+                            <div>
+                                <h4 class="font-medium">Amazon Web Services</h4>
+                                <p class="text-sm text-slate-600 dark:text-slate-400">Demo account connected</p>
+                            </div>
+                        </div>
+                        <span class="px-2 py-1 bg-emerald-100 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200 text-xs font-medium rounded">Connected</span>
+                    </div>
+                </div>
+
+                <div class="border border-slate-200 dark:border-slate-700 rounded-lg p-4">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <img src="https://images.unsplash.com/photo-1590402494682-cd3fb53b1f70?ixlib=rb-4.0.3&w=32&h=32&fit=crop" alt="GCP" class="w-8 h-8 rounded mr-3">
+                            <div>
+                                <h4 class="font-medium">Google Cloud Platform</h4>
+                                <p class="text-sm text-slate-600 dark:text-slate-400">Demo project connected</p>
+                            </div>
+                        </div>
+                        <span class="px-2 py-1 bg-emerald-100 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200 text-xs font-medium rounded">Connected</span>
+                    </div>
+                </div>
+
+                <div class="border border-slate-200 dark:border-slate-700 rounded-lg p-4">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <img src="https://images.unsplash.com/photo-1558494949-ef010cbdcc31?ixlib=rb-4.0.3&w=32&h=32&fit=crop" alt="Azure" class="w-8 h-8 rounded mr-3">
+                            <div>
+                                <h4 class="font-medium">Microsoft Azure</h4>
+                                <p class="text-sm text-slate-600 dark:text-slate-400">Not connected</p>
+                            </div>
+                        </div>
+                        <button class="px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-lg transition-colors duration-200">Connect</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Supabase Integration -->
+        <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 mb-8">
+            <h3 class="text-lg font-semibold mb-4">Database Integration</h3>
+            <div class="bg-slate-50 dark:bg-slate-700 rounded-lg p-4">
+                <h4 class="font-medium mb-2">Supabase Configuration</h4>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Supabase URL</label>
+                        <input type="text" placeholder="https://your-project.supabase.co" class="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-800 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Supabase Anon Key</label>
+                        <input type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-800 text-sm">
+                    </div>
+                    <button class="bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded transition-colors duration-200">Test Connection</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- API Endpoints -->
+        <div class="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
+            <h3 class="text-lg font-semibold mb-4">API Endpoints</h3>
+            <div class="space-y-3 text-sm">
+                <div class="flex items-center justify-between py-2 border-b border-slate-200 dark:border-slate-700">
+                    <span class="font-medium">Authentication</span>
+                    <code class="bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded">/api/auth</code>
+                </div>
+                <div class="flex items-center justify-between py-2 border-b border-slate-200 dark:border-slate-700">
+                    <span class="font-medium">Resources</span>
+                    <code class="bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded">/api/resources</code>
+                </div>
+                <div class="flex items-center justify-between py-2 border-b border-slate-200 dark:border-slate-700">
+                    <span class="font-medium">Suggestions</span>
+                    <code class="bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded">/api/suggestions</code>
+                </div>
+                <div class="flex items-center justify-between py-2">
+                    <span class="font-medium">Cost Data</span>
+                    <code class="bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded">/api/costs</code>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: SettingsPage -->
+
+    <!-- @COMPONENT: ToastNotification -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 space-y-2"></div>
+    <!-- @END_COMPONENT: ToastNotification -->
+
+    <script>
+        // Mock data
+        const mockData = {
+            costHistory: [
+                { date: '2024-03-01', cost: 11200, aws: 6700, gcp: 3200, azure: 1300 },
+                { date: '2024-03-02', cost: 11450, aws: 6800, gcp: 3350, azure: 1300 },
+                { date: '2024-03-03', cost: 11800, aws: 7100, gcp: 3400, azure: 1300 },
+                { date: '2024-03-04', cost: 12100, aws: 7300, gcp: 3500, azure: 1300 },
+                { date: '2024-03-05', cost: 12350, aws: 7450, gcp: 3600, azure: 1300 },
+                { date: '2024-03-06', cost: 12200, aws: 7300, gcp: 3600, azure: 1300 },
+                { date: '2024-03-07', cost: 11900, aws: 7000, gcp: 3600, azure: 1300 },
+                { date: '2024-03-08', cost: 12400, aws: 7500, gcp: 3600, azure: 1300 },
+                { date: '2024-03-09', cost: 12650, aws: 7650, gcp: 3700, azure: 1300 },
+                { date: '2024-03-10', cost: 12847, aws: 7747, gcp: 3800, azure: 1300 }
+            ],
+            projectedSavings: 2341,
+            healthScore: 73,
+            activeAlerts: 7,
+            optimizationsApplied: false
+        };
+
+        let currentPage = 'dashboard';
+        let currentProvider = 'all';
+        let isDarkMode = false;
+
+        // Initialize charts
+        function initializeCharts() {
+            // Cost Trend Chart
+            const costCtx = document.getElementById('costChart').getContext('2d');
+            window.costChart = new Chart(costCtx, {
+                type: 'line',
+                data: {
+                    labels: mockData.costHistory.map(d => new Date(d.date).getDate()),
+                    datasets: [{
+                        label: 'Total Cost',
+                        data: mockData.costHistory.map(d => d.cost),
+                        borderColor: '#3B82F6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            ticks: {
+                                callback: function(value) {
+                                    return '$' + value.toLocaleString();
+                                }
+                            },
+                            grid: {
+                                color: isDarkMode ? '#374151' : '#F1F5F9'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: isDarkMode ? '#374151' : '#F1F5F9'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Forecast Chart
+            const forecastCtx = document.getElementById('forecastChart');
+            if (forecastCtx) {
+                const forecastChart = new Chart(forecastCtx.getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: Array.from({length: 30}, (_, i) => i + 1),
+                        datasets: [{
+                            label: 'Current Trend',
+                            data: Array.from({length: 30}, (_, i) => 12847 + (i * 45) + (Math.random() * 200 - 100)),
+                            borderColor: '#EF4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            fill: false,
+                            tension: 0.4
+                        }, {
+                            label: 'With Optimizations',
+                            data: Array.from({length: 30}, (_, i) => 10506 + (i * 35) + (Math.random() * 150 - 75)),
+                            borderColor: '#10B981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            fill: false,
+                            tension: 0.4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                ticks: {
+                                    callback: function(value) {
+                                        return '$' + value.toLocaleString();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        // Page navigation
+        function showPage(page) {
+            // Hide all pages
+            document.querySelectorAll('[id$="Page"]').forEach(p => p.classList.add('hidden'));
+            
+            // Show selected page
+            document.getElementById(page + 'Page').classList.remove('hidden');
+            
+            // Update navigation
+            document.querySelectorAll('nav a').forEach(a => {
+                a.className = 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 px-3 py-2 text-sm font-medium';
+            });
+            
+            const activeLink = document.querySelector(`nav a[onclick="showPage('${page}')"]`);
+            if (activeLink) {
+                activeLink.className = 'text-primary-500 border-b-2 border-primary-500 px-3 py-2 text-sm font-medium';
+            }
+            
+            currentPage = page;
+        }
+
+        // Theme toggle
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            document.documentElement.classList.toggle('dark');
+            
+            // Reinitialize charts with new theme
+            setTimeout(() => {
+                if (window.costChart) {
+                    window.costChart.destroy();
+                }
+                initializeCharts();
+            }, 100);
+        }
+
+        // Provider switcher
+        function switchProvider(provider) {
+            currentProvider = provider;
+            showToast(`Switched to ${provider === 'all' ? 'All Providers' : provider.toUpperCase()}`, 'info');
+            
+            // Update chart data based on provider
+            if (window.costChart && provider !== 'all') {
+                const providerData = mockData.costHistory.map(d => d[provider]);
+                window.costChart.data.datasets[0].data = providerData;
+                window.costChart.update();
+            } else if (window.costChart) {
+                window.costChart.data.datasets[0].data = mockData.costHistory.map(d => d.cost);
+                window.costChart.update();
+            }
+        }
+
+        // Savings simulation toggle
+        function toggleSavingsSimulation() {
+            const toggle = document.getElementById('savingsToggle');
+            mockData.optimizationsApplied = toggle.checked;
+            
+            if (toggle.checked) {
+                document.querySelector('[data-bind="totalSpend"]').textContent = '$10,506';
+                document.querySelector('[data-bind="projectedSavings"]').textContent = '$0';
+                document.querySelector('[data-bind="healthScore"]').textContent = '92/100';
+                showToast('Optimizations applied! Projected savings: $2,341/month', 'success');
+            } else {
+                document.querySelector('[data-bind="totalSpend"]').textContent = '$12,847';
+                document.querySelector('[data-bind="projectedSavings"]').textContent = '$2,341';
+                document.querySelector('[data-bind="healthScore"]').textContent = '73/100';
+                showToast('Optimizations removed. Showing current state.', 'info');
+            }
+        }
+
+        // Resource actions
+        function simulateStop(resourceName) {
+            showToast(`Simulation applied: Stopping ${resourceName} will save $147/month`, 'success');
+        }
+
+        function simulateDownsize(resourceName) {
+            showToast(`Simulation applied: Downsizing ${resourceName} will save $447/month`, 'success');
+        }
+
+        // Suggestion actions
+        function simulateSuggestion(suggestionId) {
+            const savings = {
+                'idle-ec2': '$147',
+                'oversized-rds': '$447',
+                'unused-storage': '$156'
+            };
+            showToast(`Suggestion simulated! Projected savings: ${savings[suggestionId]}/month`, 'success');
+        }
+
+        function applySuggestion(suggestionId) {
+            showToast('Suggestion marked as applied. This will take effect in the next billing cycle.', 'success');
+        }
+
+        // Quick actions
+        function runFullScan() {
+            showToast('Full scan initiated. This may take a few minutes...', 'info');
+            // TODO: Implement full scan logic
+        }
+
+        function downloadReport() {
+            showToast('Report download started. Check your downloads folder.', 'success');
+            // TODO: Implement PDF report generation
+        }
+
+        function setBudget() {
+            const budget = prompt('Set your monthly budget (USD):');
+            if (budget) {
+                showToast(`Monthly budget set to $${parseInt(budget).toLocaleString()}`, 'success');
+            }
+        }
+
+        // Auth functions
+        function completeAuth() {
+            document.getElementById('authModal').classList.add('hidden');
+            document.getElementById('onboardingModal').classList.remove('hidden');
+        }
+
+        function selectProvider(provider) {
+            document.querySelectorAll('#onboardingModal .border-2').forEach(el => {
+                el.classList.remove('border-primary-500');
+                el.classList.add('border-slate-200', 'dark:border-slate-600');
+            });
+            event.target.closest('.border-2').classList.add('border-primary-500');
+            event.target.closest('.border-2').classList.remove('border-slate-200', 'dark:border-slate-600');
+        }
+
+        function completeOnboarding() {
+            document.getElementById('onboardingModal').classList.add('hidden');
+            showToast('Welcome to Cloudify! We\'re analyzing your cloud infrastructure...', 'success');
+        }
+
+        // Forecast toggle
+        function toggleForecastOptimizations() {
+            const checkbox = document.getElementById('showOptimizations');
+            showToast(checkbox.checked ? 'Showing forecast with optimizations' : 'Showing current trend forecast', 'info');
+        }
+
+        // Toast notifications
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-emerald-500',
+                error: 'bg-red-500',
+                warning: 'bg-amber-500',
+                info: 'bg-blue-500'
+            };
+            
+            const icons = {
+                success: 'fas fa-check',
+                error: 'fas fa-times',
+                warning: 'fas fa-exclamation-triangle',
+                info: 'fas fa-info'
+            };
+            
+            toast.className = `${colors[type]} text-white px-6 py-3 rounded-lg shadow-lg flex items-center space-x-3 animate-slide-up`;
+            toast.innerHTML = `
+                <i class="${icons[type]}"></i>
+                <span>${message}</span>
+                <button onclick="this.parentElement.remove()" class="ml-2 hover:bg-white hover:bg-opacity-20 rounded p-1">
+                    <i class="fas fa-times text-xs"></i>
+                </button>
+            `;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                if (toast.parentElement) {
+                    toast.remove();
+                }
+            }, 5000);
+        }
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            // Show auth modal on first load
+            document.getElementById('authModal').classList.remove('hidden');
+            
+            // Initialize charts after a short delay
+            setTimeout(() => {
+                initializeCharts();
+            }, 100);
+        });
+
+        // Handle keyboard navigation
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.fixed').forEach(modal => {
+                    modal.classList.add('hidden');
+                });
+            }
+        });
+    </script>
+</body>
+</html>

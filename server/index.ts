@@ -1,5 +1,7 @@
+import 'dotenv/config';
 import express, { type Request, Response, NextFunction } from "express";
 import cookieParser from "cookie-parser";
+import path from "path";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
@@ -53,7 +55,16 @@ app.use((req, res, next) => {
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
   if (app.get("env") === "development") {
-    await setupVite(app, server);
+    try {
+      await setupVite(app, server);
+    } catch (error: any) {
+      console.warn('⚠️  Vite setup failed, running backend-only mode:', error.message);
+      // Fallback to basic static serving in development
+      app.use(express.static(path.join(process.cwd(), 'client')));
+      app.get('*', (req, res) => {
+        res.sendFile(path.join(process.cwd(), 'client', 'index.html'));
+      });
+    }
   } else {
     serveStatic(app);
   }

@@ -1,0 +1,60 @@
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import 'tailwindcss/utilities';
+
+:root {
+  --foreground-rgb: 0, 0, 0;
+  --background-start-rgb: 214, 219, 220;
+  --background-end-rgb: 255, 255, 255;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --foreground-rgb: 255, 255, 255;
+    --background-start-rgb: 0, 0, 0;
+    --background-end-rgb: 0, 0, 0;
+  }
+}
+
+body {
+  color: rgb(var(--foreground-rgb));
+  background: linear-gradient(
+      to bottom,
+      transparent,
+      rgb(var(--background-end-rgb))
+    )
+    rgb(var(--background-start-rgb));
+}
+
+/* Custom styles for CloudPilot AI */
+.gradient-bg {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.card-shadow {
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+}
+
+.provider-aws {
+  @apply bg-orange-100 border-orange-300 text-orange-800;
+}
+
+.provider-gcp {
+  @apply bg-blue-100 border-blue-300 text-blue-800;
+}
+
+.provider-azure {
+  @apply bg-cyan-100 border-cyan-300 text-cyan-800;
+}
+
+.state-running {
+  @apply bg-green-100 border-green-300 text-green-800;
+}
+
+.state-stopped {
+  @apply bg-yellow-100 border-yellow-300 text-yellow-800;
+}
+
+.state-terminated {
+  @apply bg-red-100 border-red-300 text-red-800;
+}

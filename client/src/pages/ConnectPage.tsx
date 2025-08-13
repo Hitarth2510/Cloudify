@@ -175,7 +175,7 @@ export default function ConnectPage({ onShowToast }: ConnectPageProps) {
               <Cloud className="w-6 h-6 text-white" />
             </div>
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-              CloudPilot AI
+              Cloudify
             </h1>
           </div>
           <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-200 mb-2">
