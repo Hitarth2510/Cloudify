@@ -24,6 +24,7 @@ import CostChart from '@/components/charts/CostChart';
 import ProviderChart from '@/components/charts/ProviderChart';
 import NetworkChart from '@/components/charts/NetworkChart';
 import { AISuggestionsPanel } from '@/components/AISuggestionsPanel';
+import { AIStatusIndicator } from '@/components/AIStatusIndicator';
 
 interface DashboardProps {
   onShowToast: (message: string, type: 'success' | 'info' | 'warning' | 'error') => void;
@@ -106,6 +107,9 @@ export function Dashboard({ onShowToast }: DashboardProps) {
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
                 IST (UTC+5:30) • Live every 5s
               </span>
+              
+              {/* AI Status Indicator */}
+              <AIStatusIndicator />
               
               {/* Sandbox Mode Indicator */}
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">

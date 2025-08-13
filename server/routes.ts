@@ -857,7 +857,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({
         connected: isConnected,
         provider: 'Google Gemini',
-        model: 'gemini-1.5-flash',
+        model: 'gemini-2.5-flash',
         capabilities: [
           'Cost optimization analysis',
           'Resource right-sizing recommendations',

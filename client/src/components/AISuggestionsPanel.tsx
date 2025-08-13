@@ -30,6 +30,18 @@ interface AISuggestion {
   instanceId?: string;
 }
 
+interface SuggestionsResponse {
+  suggestions: AISuggestion[];
+  metricsData?: {
+    totalInstances: number;
+    totalCostINR: number;
+    avgCpuUsage: number;
+    avgMemoryUsage: number;
+    timeRange: string;
+  };
+  generatedAt: string;
+}
+
 interface AISuggestionsPanelProps {
   userId?: string;
 }
@@ -51,7 +63,7 @@ export function AISuggestionsPanel({ userId }: AISuggestionsPanelProps) {
   const [expandedSuggestions, setExpandedSuggestions] = useState<Set<number>>(new Set());
   const [appliedSuggestions, setAppliedSuggestions] = useState<Set<number>>(new Set());
 
-  const { data: suggestionsData, isLoading, error, refetch } = useQuery({
+  const { data: suggestionsData, isLoading, error, refetch } = useQuery<SuggestionsResponse>({
     queryKey: ['/api/ai/suggestions', userId],
     enabled: !!userId,
     refetchInterval: 30000, // Refresh every 30 seconds
@@ -72,7 +84,7 @@ export function AISuggestionsPanel({ userId }: AISuggestionsPanelProps) {
   };
 
   const applySuggestion = (index: number) => {
-    setAppliedSuggestions(prev => new Set([...prev, index]));
+    setAppliedSuggestions(prev => new Set([...Array.from(prev), index]));
     // Here you would typically make an API call to apply the suggestion
     // For demo purposes, we'll just mark it as applied
   };

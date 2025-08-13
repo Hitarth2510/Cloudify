@@ -1,12 +1,23 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
 // Initialize Gemini AI
-const apiKey = process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY;
-if (!apiKey) {
-  console.error('❌ Google API Key not found. Set GOOGLE_API_KEY in secrets.');
+const apiKey = process.env.GEMINI_API_KEY;
+if (!apiKey || apiKey.trim() === '') {
+  console.error('❌ Gemini API Key not found or empty. Set GEMINI_API_KEY in secrets.');
+  console.error('Available env vars:', Object.keys(process.env).filter(k => k.includes('GEMINI')));
+  console.error('API Key length:', apiKey?.length || 0);
+} else {
+  console.log('✅ Gemini API Key found, length:', apiKey.length);
 }
-const genAI = new GoogleGenerativeAI(apiKey!);
-const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+
+let genAI: GoogleGenerativeAI | null = null;
+let model: any = null;
+
+if (apiKey) {
+  genAI = new GoogleGenerativeAI(apiKey);
+  model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+  console.log('✅ Gemini AI initialized successfully');
+}
 
 export interface CloudMetricsData {
   totalInstances: number;
@@ -44,6 +55,11 @@ export interface OptimizationSuggestion {
 export async function generateOptimizationSuggestions(
   metricsData: CloudMetricsData
 ): Promise<OptimizationSuggestion[]> {
+  if (!model || !apiKey) {
+    console.log('⚠️ Gemini AI not available, using fallback suggestions');
+    return generateFallbackSuggestions(metricsData);
+  }
+  
   try {
     const prompt = `
 You are a cloud cost optimization AI expert. Analyze the following cloud infrastructure metrics and provide actionable optimization suggestions.
@@ -113,9 +129,13 @@ Respond with ONLY the JSON array, no additional text.
     
   } catch (error) {
     console.error('❌ Gemini AI suggestion generation failed:', error);
-    
-    // Fallback suggestions based on metrics analysis
-    const fallbackSuggestions: OptimizationSuggestion[] = [];
+    return generateFallbackSuggestions(metricsData);
+  }
+}
+
+function generateFallbackSuggestions(metricsData: CloudMetricsData): OptimizationSuggestion[] {
+  // Fallback suggestions based on metrics analysis
+  const fallbackSuggestions: OptimizationSuggestion[] = [];
     
     if (metricsData.avgCpuUsage < 30) {
       fallbackSuggestions.push({
@@ -155,16 +175,23 @@ Respond with ONLY the JSON array, no additional text.
       });
     }
     
-    return fallbackSuggestions;
-  }
+  return fallbackSuggestions;
 }
 
 export async function testGeminiConnection(): Promise<boolean> {
+  if (!model || !apiKey) {
+    console.log('⚠️ Gemini API key not configured');
+    return false;
+  }
+  
   try {
+    console.log('🧪 Testing Gemini connection...');
     const result = await model.generateContent('Hello, respond with just "OK" if you can hear me.');
     const response = await result.response;
     const text = response.text();
-    return text.trim().toLowerCase().includes('ok');
+    const isOk = text.trim().toLowerCase().includes('ok');
+    console.log('✅ Gemini connection test result:', isOk, 'Response:', text);
+    return isOk;
   } catch (error) {
     console.error('❌ Gemini connection test failed:', error);
     return false;
