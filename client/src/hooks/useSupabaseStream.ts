@@ -27,7 +27,7 @@ export interface SupabaseStreamData {
   instances: SupabaseInstance[];
 }
 
-export function useSupabaseStream() {
+export function useSupabaseStream(userId?: string) {
   const [isConnected, setIsConnected] = useState(false);
   const [isReconnecting, setIsReconnecting] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
@@ -50,12 +50,17 @@ export function useSupabaseStream() {
   };
 
   const connect = () => {
+    if (!userId) {
+      setStreamError('User ID required for streaming');
+      return;
+    }
+
     cleanup();
     setIsReconnecting(true);
     setStreamError(null);
 
     try {
-      const eventSource = new EventSource('/api/stream/supabase');
+      const eventSource = new EventSource(`/api/stream/supabase?userId=${encodeURIComponent(userId)}`);
       eventSourceRef.current = eventSource;
 
       eventSource.onopen = () => {
@@ -121,10 +126,13 @@ export function useSupabaseStream() {
     }
   };
 
+  // Auto-connect when userId is available
   useEffect(() => {
-    connect();
+    if (userId) {
+      connect();
+    }
     return cleanup;
-  }, []);
+  }, [userId]);
 
   const reconnect = () => {
     connect();

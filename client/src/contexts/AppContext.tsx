@@ -9,7 +9,7 @@ interface AppContextType {
 }
 
 type AppAction =
-  | { type: 'SET_USER'; payload: User | null }
+  | { type: 'SET_USER'; payload: any | null }
   | { type: 'SET_PROVIDER'; payload: CloudProvider }
   | { type: 'SET_CURRENT_PROVIDER'; payload: string }
   | { type: 'TOGGLE_OPTIMIZATIONS' }
@@ -47,8 +47,7 @@ function appReducer(state: AppState, action: AppAction): AppState {
     case 'SET_AUTHENTICATED':
       return { 
         ...state, 
-        isAuthenticated: action.payload,
-        user: action.payload ? mockUser : null 
+        isAuthenticated: action.payload
       };
     case 'SHOW_AUTH_MODAL':
       return { ...state, showAuthModal: action.payload };

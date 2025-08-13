@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AppProvider } from '@/contexts/AppContext';
 import { ThemeProvider } from '@/components/ThemeProvider';
-import { AuthModal } from '@/components/AuthModal';
+import { UserSelectionModal } from '@/components/UserSelectionModal';
 import { OnboardingModal } from '@/components/OnboardingModal';
 import { Navigation } from '@/components/Navigation';
 import { Dashboard } from '@/pages/Dashboard';
@@ -42,7 +42,7 @@ function AppContent() {
   return (
     <div className="min-h-screen bg-background">
       <DemoStatusBanner />
-      <AuthModal />
+      <UserSelectionModal />
       <OnboardingModal />
       <Navigation currentPage={currentPage} onPageChange={setCurrentPage} />
       <main>{renderPage()}</main>

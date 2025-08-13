@@ -222,7 +222,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Stream real metrics from Supabase
+  // Get demo users from Supabase
+  app.get("/api/supabase/demo-users", async (req, res) => {
+    try {
+      const { data: users, error } = await supabase
+        .from('users')
+        .select('id, name, email, company, role')
+        .order('name');
+        
+      if (error) {
+        console.error('❌ Failed to fetch demo users:', error.message);
+        return res.status(500).json({ 
+          message: "Failed to fetch demo users", 
+          error: error.message 
+        });
+      }
+      
+      res.json({ users: users || [] });
+    } catch (error: any) {
+      console.error('❌ Demo users endpoint error:', error.message);
+      res.status(500).json({ 
+        message: "Server error", 
+        error: error.message 
+      });
+    }
+  });
+
+  // Authenticate user with Supabase
+  app.post("/api/supabase/auth", async (req, res) => {
+    try {
+      const { userId, useDemo } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ message: "User ID is required" });
+      }
+      
+      const { data: user, error } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', userId)
+        .single();
+        
+      if (error || !user) {
+        console.error('❌ User authentication failed:', error?.message);
+        return res.status(404).json({ 
+          message: "User not found", 
+          error: error?.message 
+        });
+      }
+
+      // If user opts for demo data, ensure they have metrics
+      if (useDemo) {
+        const { data: metrics } = await supabase
+          .from('cloud_metrics')
+          .select('count', { count: 'exact', head: true })
+          .eq('user_id', userId)
+          .limit(1);
+          
+        // If no metrics exist, seed some for this user
+        if (!metrics || (Array.isArray(metrics) && metrics.length === 0)) {
+          await cleanOldMetrics(userId);
+          await seedCloudMetrics(userId, 2); // 2 hours of demo data
+        }
+      }
+      
+      res.json({ 
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          company: user.company,
+          role: user.role
+        },
+        hasDemo: useDemo 
+      });
+    } catch (error: any) {
+      console.error('❌ Supabase auth error:', error.message);
+      res.status(500).json({ 
+        message: "Authentication failed", 
+        error: error.message 
+      });
+    }
+  });
+
+  // Stream real metrics from Supabase for authenticated user
   app.get("/api/stream/supabase", (req, res) => {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
@@ -231,22 +314,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       'Access-Control-Allow-Origin': '*',
     });
 
+    const userId = req.query.userId as string;
+    
+    if (!userId) {
+      res.write(`data: ${JSON.stringify({ error: 'User ID required' })}\n\n`);
+      return;
+    }
+
     let lastTimestamp = new Date(Date.now() - 60000).toISOString(); // Start from 1 minute ago
 
     const streamInterval = setInterval(async () => {
       try {
-        // Get the first user for demo purposes
-        const { data: users } = await supabase
-          .from('users')
-          .select('id')
-          .limit(1);
-          
-        if (!users || users.length === 0) {
-          res.write(`data: ${JSON.stringify({ error: 'No users found' })}\n\n`);
-          return;
-        }
-        
-        const userId = users[0].id;
 
         // Fetch new metrics since last timestamp for this user
         const { data: metrics, error } = await supabase

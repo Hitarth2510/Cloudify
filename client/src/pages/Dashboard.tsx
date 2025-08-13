@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { useAppContext } from '@/contexts/AppContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -24,10 +25,11 @@ interface DashboardProps {
 }
 
 export function Dashboard({ onShowToast }: DashboardProps) {
+  const { state } = useAppContext();
   const [databaseStatus, setDatabaseStatus] = useState<any>(null);
   
-  // Real-time Supabase streaming
-  const supabaseStream = useSupabaseStream();
+  // Real-time Supabase streaming with authenticated user
+  const supabaseStream = useSupabaseStream(state.user?.id);
   
   // Convert Supabase format to component format
   const points = supabaseStream.points.map(p => ({
