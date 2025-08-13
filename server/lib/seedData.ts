@@ -201,10 +201,10 @@ export async function ensureDemoUsers() {
         const { data: newUser, error } = await supabase
           .from('users')
           .insert({
-            username: userData.username,
+            name: userData.name,
             email: userData.email,
             password_hash,
-            companyName: userData.company,
+            company: userData.company,
             role: userData.role
           })
           .select()

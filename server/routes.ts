@@ -119,7 +119,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Find user by email in Supabase
       const { data: user, error } = await supabase
         .from('users')
-        .select('id, username, email, password_hash, companyName, monthlyBudget, selectedProvider, role, createdAt')
+        .select('id, name, email, password_hash, company, role, created_at')
         .eq('email', loginData.email)
         .single();
       
@@ -168,16 +168,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Return user data (without sensitive information)
-      const userResponse: UserResponse = userResponseSchema.parse({
+      const userResponse = {
         id: user.id,
-        username: user.username,
+        username: user.name, // Map 'name' to 'username' for frontend compatibility
         email: user.email,
-        companyName: user.companyName,
-        monthlyBudget: user.monthlyBudget,
-        selectedProvider: user.selectedProvider,
+        companyName: user.company || '', // Map 'company' to 'companyName'
+        monthlyBudget: 50000, // Default budget for demo
+        selectedProvider: 'multi' as const,
         role: user.role,
-        createdAt: user.createdAt
-      });
+        createdAt: user.created_at
+      };
       
       res.json({ 
         message: "Login successful",
@@ -222,7 +222,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Fetch fresh user data from Supabase
       const { data: userData, error } = await supabase
         .from('users')
-        .select('id, username, email, companyName, monthlyBudget, selectedProvider, role, createdAt')
+        .select('id, name, email, company, role, created_at')
         .eq('id', user.userId)
         .single();
       
@@ -235,7 +235,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      const userResponse: UserResponse = userResponseSchema.parse(userData);
+      // Map Supabase fields to frontend expected format
+      const userResponse = {
+        id: userData.id,
+        username: userData.name,
+        email: userData.email,
+        companyName: userData.company || '',
+        monthlyBudget: 50000,
+        selectedProvider: 'multi' as const,
+        role: userData.role,
+        createdAt: userData.created_at
+      };
+      
       res.json({ user: userResponse });
       
     } catch (error: any) {
@@ -348,6 +359,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ====== DATABASE MANAGEMENT ROUTES ======
+
+  /**
+   * POST /api/setup/users - Create demo users only
+   */
+  app.post("/api/setup/users", async (req, res) => {
+    try {
+      console.log('👤 Creating demo users...');
+      
+      // Create demo users with hashed passwords
+      const users = await ensureDemoUsers();
+      
+      res.json({ 
+        message: "Demo users created successfully", 
+        users: users.length,
+        demoCredentials: [
+          { email: 'ravi.sharma@example.com', password: 'password123', role: 'devops' },
+          { email: 'priya.patel@example.com', password: 'password123', role: 'finance' },
+          { email: 'admin@cloudify.com', password: 'admin123', role: 'admin' }
+        ]
+      });
+    } catch (error: any) {
+      console.error('❌ User creation failed:', error.message);
+      res.status(500).json({ 
+        message: "Failed to create users", 
+        error: error.message 
+      });
+    }
+  });
 
   /**
    * POST /api/setup/init - Initialize demo users and seed database (setup only)
@@ -487,6 +526,125 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({
         connected: false,
         error: error.message
+      });
+    }
+  });
+
+  /**
+   * GET /api/debug/users - List all users (development only)
+   */
+  app.get("/api/debug/users", async (req, res) => {
+    if (process.env.NODE_ENV !== 'development') {
+      return res.status(404).json({ message: "Not found" });
+    }
+    
+    try {
+      const { data: users, error } = await supabase
+        .from('users')
+        .select('id, name, email, role, company, created_at');
+
+      if (error) throw error;
+      
+      res.json({ users, count: users?.length || 0 });
+    } catch (error: any) {
+      console.error('❌ Failed to fetch users:', error.message);
+      res.status(500).json({ 
+        message: "Failed to fetch users", 
+        error: error.message 
+      });
+    }
+  });
+
+  /**
+   * GET /api/debug/find-user/:email - Find user by email (development only)
+   */
+  app.get("/api/debug/find-user/:email", async (req, res) => {
+    if (process.env.NODE_ENV !== 'development') {
+      return res.status(404).json({ message: "Not found" });
+    }
+    
+    try {
+      const email = req.params.email;
+      
+      // Try to find user with same query as login
+      const { data: user, error } = await supabase
+        .from('users')
+        .select('id, name, email, password_hash, company, role, created_at')
+        .eq('email', email)
+        .single();
+        
+      res.json({ 
+        email,
+        found: !!user,
+        user: user || null,
+        error: error?.message || null
+      });
+    } catch (error: any) {
+      console.error('❌ Failed to find user:', error.message);
+      res.status(500).json({ 
+        message: "Failed to find user", 
+        error: error.message 
+      });
+    }
+  });
+
+  /**
+   * POST /api/debug/create-user - Manually create a single user (development only)
+   */
+  app.post("/api/debug/create-user", async (req, res) => {
+    if (process.env.NODE_ENV !== 'development') {
+      return res.status(404).json({ message: "Not found" });
+    }
+    
+    try {
+      const { name, email, password, role = 'devops', company } = req.body;
+      
+      if (!name || !email || !password) {
+        return res.status(400).json({ 
+          message: "Missing required fields: name, email, password" 
+        });
+      }
+
+      // Check if user exists
+      const { data: existingUser } = await supabase
+        .from('users')
+        .select('email')
+        .eq('email', email)
+        .single();
+        
+      if (existingUser) {
+        return res.status(400).json({ 
+          message: "User already exists with this email" 
+        });
+      }
+
+      // Hash password
+      const password_hash = await hashPassword(password);
+      
+      // Create user
+      const { data: newUser, error } = await supabase
+        .from('users')
+        .insert({
+          name,
+          email,
+          password_hash,
+          company,
+          role
+        })
+        .select('id, name, email, role, company, created_at')
+        .single();
+        
+      if (error) throw error;
+      
+      res.json({ 
+        message: "User created successfully", 
+        user: newUser 
+      });
+    } catch (error: any) {
+      console.error('❌ Failed to create user:', error.message);
+      res.status(500).json({ 
+        message: "Failed to create user", 
+        error: error.message 
       });
     }
   });

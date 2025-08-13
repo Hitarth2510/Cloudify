@@ -30,3 +30,28 @@ CREATE POLICY "Allow all operations on cloud_metrics" ON cloud_metrics
 
 -- Grant permissions to anon and authenticated users
 GRANT ALL ON cloud_metrics TO anon, authenticated;
+
+-- Users table for authentication
+CREATE TABLE IF NOT EXISTS users (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    company TEXT,
+    role TEXT NOT NULL CHECK (role IN ('devops', 'finance', 'admin')),
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Create indexes for efficient querying
+CREATE INDEX IF NOT EXISTS idx_users_email ON users (email);
+CREATE INDEX IF NOT EXISTS idx_users_role ON users (role);
+
+-- Enable Row Level Security (RLS)
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+
+-- Create a policy that allows all operations for now (adjust as needed)
+CREATE POLICY "Allow all operations on users" ON users
+    FOR ALL USING (true) WITH CHECK (true);
+
+-- Grant permissions to anon and authenticated users
+GRANT ALL ON users TO anon, authenticated;
