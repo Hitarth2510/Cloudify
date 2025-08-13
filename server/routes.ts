@@ -222,8 +222,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get demo users from Supabase
-  app.get("/api/supabase/demo-users", async (req, res) => {
+  // Get all users from Supabase (for admin purposes)
+  app.get("/api/supabase/users", async (req, res) => {
     try {
       const { data: users, error } = await supabase
         .from('users')
@@ -231,16 +231,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .order('name');
         
       if (error) {
-        console.error('❌ Failed to fetch demo users:', error.message);
+        console.error('❌ Failed to fetch users:', error.message);
         return res.status(500).json({ 
-          message: "Failed to fetch demo users", 
+          message: "Failed to fetch users", 
           error: error.message 
         });
       }
       
       res.json({ users: users || [] });
     } catch (error: any) {
-      console.error('❌ Demo users endpoint error:', error.message);
+      console.error('❌ Users endpoint error:', error.message);
       res.status(500).json({ 
         message: "Server error", 
         error: error.message 
@@ -248,42 +248,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Authenticate user with Supabase
-  app.post("/api/supabase/auth", async (req, res) => {
+  // Authenticate user with email and password
+  app.post("/api/auth/login", async (req, res) => {
     try {
-      const { userId, useDemo } = req.body;
+      const { email, password } = req.body;
       
-      if (!userId) {
-        return res.status(400).json({ message: "User ID is required" });
+      if (!email || !password) {
+        return res.status(400).json({ message: "Email and password are required" });
       }
       
+      // Find user by email
       const { data: user, error } = await supabase
         .from('users')
         .select('*')
-        .eq('id', userId)
+        .eq('email', email)
         .single();
         
       if (error || !user) {
-        console.error('❌ User authentication failed:', error?.message);
-        return res.status(404).json({ 
-          message: "User not found", 
-          error: error?.message 
+        console.error('❌ User not found:', error?.message);
+        return res.status(401).json({ 
+          message: "Invalid email or password"
         });
       }
 
-      // If user opts for demo data, ensure they have metrics
-      if (useDemo) {
-        const { data: metrics } = await supabase
-          .from('cloud_metrics')
-          .select('count', { count: 'exact', head: true })
-          .eq('user_id', userId)
-          .limit(1);
-          
-        // If no metrics exist, seed some for this user
-        if (!metrics || (Array.isArray(metrics) && metrics.length === 0)) {
-          await cleanOldMetrics(userId);
-          await seedCloudMetrics(userId, 2); // 2 hours of demo data
-        }
+      // Verify password (assuming password_hash field contains the password)
+      // In production, you should use proper password hashing like bcrypt
+      if (user.password_hash !== password) {
+        return res.status(401).json({ 
+          message: "Invalid email or password"
+        });
+      }
+
+      // Check if user has metrics data, if not seed some
+      const { data: metrics } = await supabase
+        .from('cloud_metrics')
+        .select('count', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .limit(1);
+        
+      // If no metrics exist, seed some for this user
+      if (!metrics || (Array.isArray(metrics) && metrics.length === 0)) {
+        await cleanOldMetrics(user.id);
+        await seedCloudMetrics(user.id, 2); // 2 hours of data
       }
       
       res.json({ 
@@ -293,11 +299,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           email: user.email,
           company: user.company,
           role: user.role
-        },
-        hasDemo: useDemo 
+        }
       });
     } catch (error: any) {
-      console.error('❌ Supabase auth error:', error.message);
+      console.error('❌ Authentication error:', error.message);
       res.status(500).json({ 
         message: "Authentication failed", 
         error: error.message 
@@ -443,6 +448,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({
         connected: false,
         error: error.message
+      });
+    }
+  });
+
+  // Initialize test users (only for development)
+  app.post("/api/setup/users", async (req, res) => {
+    try {
+      const testUsers = [
+        {
+          id: 'u001',
+          name: 'Ravi Sharma',
+          email: 'ravi.sharma@example.com',
+          password_hash: 'password123', // In production, use proper bcrypt hashing
+          company: 'TechCorp India',
+          role: 'devops',
+          created_at: new Date().toISOString()
+        },
+        {
+          id: 'u002',
+          name: 'Priya Patel',
+          email: 'priya.patel@example.com',
+          password_hash: 'password123',
+          company: 'FinanceFlow Ltd',
+          role: 'finance',
+          created_at: new Date().toISOString()
+        },
+        {
+          id: 'u003',
+          name: 'System Admin',
+          email: 'admin@cloudify.com',
+          password_hash: 'admin123',
+          company: 'Cloudify',
+          role: 'admin',
+          created_at: new Date().toISOString()
+        }
+      ];
+
+      for (const user of testUsers) {
+        const { error } = await supabase
+          .from('users')
+          .upsert(user, { onConflict: 'email' });
+          
+        if (error) {
+          console.error('❌ Failed to upsert user:', error.message);
+        }
+      }
+
+      res.json({ 
+        message: "Test users created successfully",
+        users: testUsers.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role }))
+      });
+    } catch (error: any) {
+      console.error('❌ Setup users error:', error.message);
+      res.status(500).json({ 
+        message: "Failed to setup users", 
+        error: error.message 
       });
     }
   });

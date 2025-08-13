@@ -1,36 +1,37 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Cloud, CheckCircle, ArrowRight, Link2, Loader2, Database } from 'lucide-react';
 import { useAppContext } from '@/contexts/AppContext';
-import { Cloud, Key, CheckCircle, ArrowRight } from 'lucide-react';
-
-const providers = [
-  {
-    id: 'aws',
-    name: 'Amazon Web Services',
-    description: 'Connect your AWS account',
-    icon: '🟠',
-    color: 'border-orange-200 bg-orange-50 dark:bg-orange-900/20'
-  },
-  {
-    id: 'gcp',
-    name: 'Google Cloud Platform', 
-    description: 'Connect your GCP project',
-    icon: '🔵',
-    color: 'border-blue-200 bg-blue-50 dark:bg-blue-900/20'
-  },
-  {
-    id: 'azure',
-    name: 'Microsoft Azure',
-    description: 'Connect your Azure subscription',
-    icon: '🔷',
-    color: 'border-sky-200 bg-sky-50 dark:bg-sky-900/20'
-  },
-];
 
 type OnboardingStep = 'signin' | 'connect' | 'loading' | 'complete';
+
+const providers = [
+  { 
+    id: 'aws', 
+    name: 'Amazon Web Services', 
+    icon: '🟡', 
+    description: 'Connect your AWS account',
+    color: 'bg-yellow-50 border-yellow-200 dark:bg-yellow-900/20 dark:border-yellow-700'
+  },
+  { 
+    id: 'gcp', 
+    name: 'Google Cloud Platform', 
+    icon: '🔵', 
+    description: 'Connect your GCP project',
+    color: 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700'
+  },
+  { 
+    id: 'azure', 
+    name: 'Microsoft Azure', 
+    icon: '🔷', 
+    description: 'Connect your Azure subscription',
+    color: 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700'
+  }
+];
 
 export function OnboardingModal() {
   const { state, dispatch } = useAppContext();
@@ -105,7 +106,7 @@ export function OnboardingModal() {
         </Button>
         
         <Button variant="ghost" onClick={skipOnboarding} className="w-full text-sm">
-          Skip - Use demo data
+          Skip Setup
         </Button>
       </motion.div>
     ),
@@ -141,37 +142,38 @@ export function OnboardingModal() {
             </div>
           ))}
         </div>
-
-        {selectedProvider && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            className="space-y-4 mb-6"
+        
+        <div className="space-y-2 mb-6">
+          <Label htmlFor="account-name">Account/Project Name:</Label>
+          <Input
+            id="account-name"
+            value={accountName}
+            onChange={(e) => setAccountName(e.target.value)}
+            placeholder="e.g., My Production Account"
+            className="w-full"
+          />
+        </div>
+        
+        <div className="flex space-x-3">
+          <Button 
+            variant="outline" 
+            onClick={() => setCurrentStep('signin')} 
+            className="w-full"
           >
-            <div>
-              <Label htmlFor="accountName">Account Name (for demo)</Label>
-              <Input
-                id="accountName"
-                placeholder="e.g., Production Account"
-                value={accountName}
-                onChange={(e) => setAccountName(e.target.value)}
-                className="mt-1"
-              />
-            </div>
-          </motion.div>
-        )}
+            Back
+          </Button>
+          <Button
+            onClick={handleConnect}
+            disabled={!selectedProvider || !accountName.trim()}
+            className="w-full"
+          >
+            <Link2 className="w-4 h-4 mr-2" />
+            Connect Account
+          </Button>
+        </div>
         
-        <Button 
-          onClick={handleConnect} 
-          disabled={!selectedProvider || !accountName.trim()}
-          className="w-full mb-4"
-        >
-          Connect Account
-          <Key className="w-4 h-4 ml-2" />
-        </Button>
-        
-        <Button variant="ghost" onClick={skipOnboarding} className="w-full text-sm">
-          Skip - Use demo data
+        <Button variant="ghost" onClick={skipOnboarding} className="w-full text-sm mt-3">
+          Skip Setup
         </Button>
       </motion.div>
     ),
@@ -183,41 +185,22 @@ export function OnboardingModal() {
         animate={{ opacity: 1 }}
         className="text-center py-8"
       >
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-          className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full mx-auto mb-6"
-        />
-        <h2 className="text-xl font-bold mb-2">Connecting to {providers.find(p => p.id === selectedProvider)?.name}</h2>
-        <p className="text-muted-foreground mb-4">Fetching your cloud resources and cost data...</p>
-        <div className="space-y-2 text-sm text-muted-foreground">
-          <motion.div
-            initial={{ opacity: 0.5 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.5 }}
-            className="flex items-center justify-center space-x-2"
-          >
-            <CheckCircle className="w-4 h-4 text-green-500" />
-            <span>Authenticated successfully</span>
-          </motion.div>
-          <motion.div
-            initial={{ opacity: 0.5 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1.5 }}
-            className="flex items-center justify-center space-x-2"
-          >
-            <CheckCircle className="w-4 h-4 text-green-500" />
-            <span>Scanning cloud resources...</span>
-          </motion.div>
-          <motion.div
-            initial={{ opacity: 0.5 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 2.5 }}
-            className="flex items-center justify-center space-x-2"
-          >
-            <CheckCircle className="w-4 h-4 text-green-500" />
-            <span>Analyzing cost patterns...</span>
-          </motion.div>
+        <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full mx-auto mb-6 flex items-center justify-center">
+          <Loader2 className="w-10 h-10 text-white animate-spin" />
+        </div>
+        <h2 className="text-2xl font-bold mb-2">Connecting Your Account</h2>
+        <p className="text-muted-foreground mb-6">
+          Securely establishing connection to {providers.find(p => p.id === selectedProvider)?.name}...
+        </p>
+        <div className="max-w-xs mx-auto">
+          <div className="bg-secondary rounded-full h-2 overflow-hidden">
+            <motion.div
+              className="h-full bg-primary"
+              initial={{ width: 0 }}
+              animate={{ width: "100%" }}
+              transition={{ duration: 3, ease: "easeInOut" }}
+            />
+          </div>
         </div>
       </motion.div>
     ),
@@ -227,39 +210,51 @@ export function OnboardingModal() {
         key="complete"
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="text-center py-8"
+        className="text-center"
       >
-        <motion.div
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
-          className="w-20 h-20 bg-green-100 dark:bg-green-900 rounded-full mx-auto mb-6 flex items-center justify-center"
-        >
-          <CheckCircle className="w-12 h-12 text-green-600 dark:text-green-400" />
-        </motion.div>
-        <h2 className="text-2xl font-bold mb-2">All Set!</h2>
-        <p className="text-muted-foreground mb-4">
-          Your {providers.find(p => p.id === selectedProvider)?.name} account is connected.
+        <div className="w-20 h-20 bg-green-500 rounded-full mx-auto mb-6 flex items-center justify-center">
+          <CheckCircle className="w-10 h-10 text-white" />
+        </div>
+        <h2 className="text-2xl font-bold mb-2">Successfully Connected!</h2>
+        <p className="text-muted-foreground mb-6">
+          Your {providers.find(p => p.id === selectedProvider)?.name} account "{accountName}" is now connected.
         </p>
+        
+        {/* Data Ready Badge */}
+        <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4 mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-green-600 rounded-full flex items-center justify-center">
+              <Database className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold text-green-900 dark:text-green-100 mb-2">
+                Dashboard Ready
+              </h3>
+              <p className="text-green-800 dark:text-green-200 text-sm">
+                Your dashboard is now populated with cloud cost data across AWS, GCP, and Azure. 
+                This includes performance metrics, cost tracking in Indian Rupees (₹), and real-time updates to help you 
+                monitor and optimize your cloud infrastructure costs.
+              </p>
+            </div>
+          </div>
+        </div>
+        
         <p className="text-sm text-muted-foreground">
-          Redirecting to your dashboard...
+          Redirecting to your dashboard in a moment...
         </p>
       </motion.div>
     )
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center">
-      <motion.div
-        initial={{ y: 50, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.3, ease: "easeOut" }}
-        className="bg-background border rounded-xl p-8 max-w-md w-full mx-4 shadow-2xl"
-      >
-        <AnimatePresence mode="wait">
-          {stepContent[currentStep]}
-        </AnimatePresence>
-      </motion.div>
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <Card className="w-full max-w-md">
+        <CardContent className="p-8">
+          <AnimatePresence mode="wait">
+            {stepContent[currentStep]}
+          </AnimatePresence>
+        </CardContent>
+      </Card>
     </div>
   );
 }
