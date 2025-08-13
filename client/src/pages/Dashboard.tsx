@@ -40,56 +40,40 @@ export function Dashboard({ onShowToast }: DashboardProps) {
     resourceType: string;
   }>({ isOpen: false, action: '', resourceName: '', resourceType: '' });
 
-  // State for stream source selection
-  const [streamSource, setStreamSource] = useState<'mock' | 'supabase'>('mock');
+  // Database status and streaming
   const [databaseStatus, setDatabaseStatus] = useState<any>(null);
   
-  // Mock metrics streaming hook
-  const mockStream = useMetricsStream({ scenario: 'steady' });
-  
-  // Supabase metrics streaming hook  
+  // Only use Supabase streaming - no more mock data
   const supabaseStream = useSupabaseStream();
   
-  // Normalize data structures between mock and supabase streams
-  const normalizedStream = streamSource === 'supabase' && databaseStatus?.connected ? {
-    // Convert Supabase format to mock format
-    points: supabaseStream.points.map(p => ({
-      ts: p.timestamp,
-      cpu: p.cpu,
-      mem: p.memory,
-      cost: p.cost,
-      netIn: 0, // Not used in current chart
-      netOut: 0, // Not used in current chart
-      provider: p.provider
-    })),
-    instances: supabaseStream.instances.map(i => ({
-      id: i.id,
-      provider: i.provider,
-      type: 'unknown', // Not available in Supabase format
-      region: 'us-east-1', // Default region
-      cpu: i.cpu,
-      memory: i.memory,
-      vcpu: 2, // Default value
-      memGb: 8, // Default value
-      hourlyUsd: i.cost,
-      state: i.state,
-      network: i.network
-    })),
-    isConnected: supabaseStream.isConnected,
-    isReconnecting: supabaseStream.isReconnecting,
-    streamError: supabaseStream.streamError
-  } : {
-    points: mockStream.points,
-    instances: mockStream.instances,
-    isConnected: mockStream.isConnected,
-    isReconnecting: mockStream.isReconnecting,
-    streamError: mockStream.streamError || mockStream.error
-  };
+  // Convert Supabase format to component format
+  const points = supabaseStream.points.map(p => ({
+    ts: p.timestamp,
+    cpu: p.cpu,
+    mem: p.memory,
+    cost: p.cost, // Already in INR
+    costUsd: p.cost, // Keep for compatibility
+    netIn: 0, // Not used in current chart
+    netOut: 0, // Not used in current chart
+    provider: p.provider,
+    instances: [] // Required by interface
+  }));
 
-  const { points, instances, isConnected, isReconnecting, streamError } = normalizedStream;
-  
-  // setScenario function for the mock stream (only available in mock mode)
-  const setScenario = streamSource === 'mock' ? mockStream.setScenario : () => {};
+  const instances = supabaseStream.instances.map(i => ({
+    id: i.id,
+    provider: i.provider,
+    type: 'Cloud Instance', // Simplified for real data
+    region: 'India', // For INR pricing
+    cpu: i.cpu,
+    memory: i.memory,
+    vcpu: 2, // Default value
+    memGb: 4, // Default value 
+    hourlyUsd: i.cost, // Actually INR now
+    state: i.state,
+    network: i.network
+  }));
+
+  const { isConnected, isReconnecting, streamError } = supabaseStream;
   
   const totals = calculateTotals(mockCloudResources, state.optimizationsApplied);
   
@@ -560,33 +544,27 @@ export function Dashboard({ onShowToast }: DashboardProps) {
       </div>
 
       {/* Database Setup Section */}
-      <DatabaseSetup onStatusChange={(status) => {
-        setDatabaseStatus(status);
-        if (status.connected && !status.needsSeeding) {
-          setStreamSource('supabase');
-        }
-      }} />
+      <DatabaseSetup onStatusChange={setDatabaseStatus} />
 
-      {/* Stream Source Selection */}
+      {/* Database Status */}
       <Card className="mb-6">
         <CardContent className="p-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Label htmlFor="stream-source">Data Source:</Label>
-              <Switch
-                id="stream-source"
-                checked={streamSource === 'supabase'}
-                onCheckedChange={(checked) => setStreamSource(checked ? 'supabase' : 'mock')}
-                disabled={!databaseStatus?.connected || databaseStatus?.needsSeeding}
-              />
+              <Label>Live Database Stream:</Label>
               <span className="text-sm text-muted-foreground">
-                {streamSource === 'supabase' ? 'Real Database' : 'Mock Data'}
+                Real-time cloud metrics from Supabase
               </span>
             </div>
             <div className="text-sm text-muted-foreground">
               {isConnected ? '🟢 Connected' : '🔴 Disconnected'}
             </div>
           </div>
+          {databaseStatus?.needsSeeding && (
+            <div className="mt-2 text-sm text-yellow-600 dark:text-yellow-400">
+              Database needs seeding before streaming can begin
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -597,34 +575,9 @@ export function Dashboard({ onShowToast }: DashboardProps) {
         transition={{ delay: 0.8 }}
         className="mb-8"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-6">
-          {/* Scenario Selector (only for mock data) */}
-          {streamSource === 'mock' && (
-            <ScenarioSelector
-              currentScenario="steady"
-              onScenarioChange={setScenario}
-              isConnected={isConnected}
-            />
-          )}
-          
-          {/* Data Source Info for Supabase */}
-          {streamSource === 'supabase' && (
-            <Card>
-              <CardContent className="p-4">
-                <div className="text-sm">
-                  <div className="font-medium mb-1">Live Database Stream</div>
-                  <div className="text-muted-foreground">
-                    Streaming real metrics from Supabase
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-          
+        <div className="grid grid-cols-1 gap-6 mb-6">
           {/* Real-time Metrics Chart */}
-          <div className={streamSource === 'mock' ? "lg:col-span-3" : "lg:col-span-4"}>
-            <MetricsChart points={points} />
-          </div>
+          <MetricsChart points={points} />
         </div>
         
         {/* Live Instances Table */}

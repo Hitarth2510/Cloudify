@@ -19,7 +19,7 @@ const MetricsChart = ({ points, className = "" }: MetricsChartProps) => {
       timestamp: point.ts,
       CPU: Math.round(point.cpu * 10) / 10,
       Memory: Math.round(point.mem * 10) / 10,
-      'Cost ($/hr)': Math.round(point.costUsd * 100) / 100,
+      'Cost (₹/hr)': Math.round(point.costUsd * 100) / 100,
       'Network In (MB)': Math.round(point.netIn * 10) / 10,
       'Network Out (MB)': Math.round(point.netOut * 10) / 10,
       Instances: point.instances,

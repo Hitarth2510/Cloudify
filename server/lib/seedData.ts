@@ -1,26 +1,24 @@
-import { supabase, CloudMetric } from './supabase.js';
+import { supabase, CloudMetric, User } from './supabase.js';
 
 // Provider configurations with realistic instance types and pricing
+// Updated for Indian pricing in INR (1 USD ≈ 83 INR)
 const PROVIDERS = {
   aws: {
     instances: [
-      { id: 'i-0e4acfa45d3f82bc', type: 't3.medium', cpu_cores: 2, memory_gb: 4, cost_per_hour: 0.0416 },
-      { id: 'i-0f8b2c4e5a9d6e1f', type: 'm5.large', cpu_cores: 2, memory_gb: 8, cost_per_hour: 0.096 },
-      { id: 'i-0a3b5c8d2e4f7g9h', type: 'c5.xlarge', cpu_cores: 4, memory_gb: 8, cost_per_hour: 0.17 },
+      { id: 'i-0e4acfa45d3f82bc', type: 't3.medium', cpu_cores: 2, memory_gb: 4, cost_per_hour: 3.45 }, // ₹3.45/hr
+      { id: 'i-0f8b2c4e5a9d6e1f', type: 'm5.large', cpu_cores: 2, memory_gb: 8, cost_per_hour: 7.97 }, // ₹7.97/hr
     ]
   },
   gcp: {
     instances: [
-      { id: 'gcp-vm-34f2e8a9', type: 'e2-medium', cpu_cores: 1, memory_gb: 4, cost_per_hour: 0.0335 },
-      { id: 'gcp-vm-7b1d5c8f', type: 'n2-standard-2', cpu_cores: 2, memory_gb: 8, cost_per_hour: 0.0971 },
-      { id: 'gcp-vm-9e2a4f6d', type: 'c2-standard-4', cpu_cores: 4, memory_gb: 16, cost_per_hour: 0.1992 },
+      { id: 'gcp-vm-34f2e8a9', type: 'e2-medium', cpu_cores: 1, memory_gb: 4, cost_per_hour: 2.78 }, // ₹2.78/hr
+      { id: 'gcp-vm-7b1d5c8f', type: 'n2-standard-2', cpu_cores: 2, memory_gb: 8, cost_per_hour: 8.06 }, // ₹8.06/hr
     ]
   },
   azure: {
     instances: [
-      { id: 'az-vm-44d9c7b2', type: 'Standard_B2s', cpu_cores: 2, memory_gb: 4, cost_per_hour: 0.0416 },
-      { id: 'az-vm-88a3f1e6', type: 'Standard_D2s_v3', cpu_cores: 2, memory_gb: 8, cost_per_hour: 0.096 },
-      { id: 'az-vm-cc5e9d4a', type: 'Standard_F4s_v2', cpu_cores: 4, memory_gb: 8, cost_per_hour: 0.169 },
+      { id: 'az-vm-44d9c7b2', type: 'Standard_B2s', cpu_cores: 2, memory_gb: 4, cost_per_hour: 3.45 }, // ₹3.45/hr
+      { id: 'az-vm-88a3f1e6', type: 'Standard_D2s_v3', cpu_cores: 2, memory_gb: 8, cost_per_hour: 7.97 }, // ₹7.97/hr
     ]
   }
 } as const;
@@ -63,12 +61,12 @@ function generateNetworkMetric(
   return Math.max(0, baseTraffic * (0.5 + cpuFactor * 0.5 + timeFactor));
 }
 
-export async function seedCloudMetrics(durationHours: number = 2) {
-  console.log(`🌱 Seeding ${durationHours} hours of cloud metrics data...`);
+export async function seedCloudMetrics(userId: string, durationHours: number = 2) {
+  console.log(`🌱 Seeding ${durationHours} hours of cloud metrics data for user ${userId}...`);
   
   const endTime = Date.now();
   const startTime = endTime - (durationHours * 60 * 60 * 1000);
-  const interval = 10000; // 10 seconds
+  const interval = 5000; // 5 seconds (updated for real-time)
   
   const metrics: Omit<CloudMetric, 'id'>[] = [];
   
@@ -86,11 +84,12 @@ export async function seedCloudMetrics(durationHours: number = 2) {
         
         // Determine state based on time patterns (some instances stop/start)
         let state: CloudMetric['state'] = 'running';
-        if (instanceIndex === 2 && Math.sin(time / 600000) < -0.7) {
-          state = 'stopped'; // Every 10 minutes, instance 2 might be stopped
+        if (instanceIndex === 1 && Math.sin(time / 600000) < -0.7) {
+          state = 'stopped'; // Second instance might be stopped periodically
         }
         
         metrics.push({
+          user_id: userId,
           timestamp: new Date(time).toISOString(),
           provider: provider as CloudMetric['provider'],
           instance_id: instance.id,
@@ -98,7 +97,7 @@ export async function seedCloudMetrics(durationHours: number = 2) {
           memory,
           network_in: networkIn,
           network_out: networkOut,
-          cost_usd: cost,
+          cost_inr: cost,
           state
         });
       }
@@ -132,17 +131,68 @@ export async function seedCloudMetrics(durationHours: number = 2) {
 }
 
 // Clean old metrics (keep only last 24 hours)
-export async function cleanOldMetrics() {
+export async function cleanOldMetrics(userId?: string) {
   const cutoffTime = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   
-  const { error } = await supabase
+  let query = supabase
     .from('cloud_metrics')
     .delete()
     .lt('timestamp', cutoffTime);
+    
+  if (userId) {
+    query = query.eq('user_id', userId);
+  }
+  
+  const { error } = await query;
   
   if (error) {
     console.error('❌ Failed to clean old metrics:', error.message);
   } else {
     console.log('🧹 Cleaned old metrics');
   }
+}
+
+// Create demo users if they don't exist
+export async function ensureDemoUsers() {
+  const demoUsers = [
+    { name: 'Ravi Sharma', email: 'ravi.sharma@example.com', role: 'devops' as const },
+    { name: 'Ananya Iyer', email: 'ananya.iyer@example.com', role: 'finance' as const },
+    { name: 'Vikram Desai', email: 'vikram.desai@example.com', role: 'admin' as const }
+  ];
+
+  const createdUsers: User[] = [];
+  
+  for (const userData of demoUsers) {
+    // Check if user exists
+    const { data: existingUser } = await supabase
+      .from('users')
+      .select('*')
+      .eq('email', userData.email)
+      .single();
+      
+    if (!existingUser) {
+      // Create user (password will be hashed on the backend)
+      const { data: newUser, error } = await supabase
+        .from('users')
+        .insert({
+          name: userData.name,
+          email: userData.email,
+          password_hash: 'hashed_password_placeholder', // In production, hash properly
+          role: userData.role
+        })
+        .select()
+        .single();
+        
+      if (error) {
+        console.error(`❌ Failed to create user ${userData.email}:`, error.message);
+      } else if (newUser) {
+        createdUsers.push(newUser);
+        console.log(`✅ Created user: ${userData.name}`);
+      }
+    } else {
+      createdUsers.push(existingUser);
+    }
+  }
+  
+  return createdUsers;
 }

@@ -137,22 +137,44 @@ export function DatabaseSetup({ onStatusChange }: DatabaseSetupProps) {
                   Run this SQL in your Supabase SQL Editor to create the required table:
                 </p>
                 <pre className="text-xs bg-white dark:bg-gray-800 p-3 rounded border overflow-x-auto">
-{`CREATE TABLE cloud_metrics (
+{`-- Create users table
+CREATE TABLE users (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  company TEXT,
+  role TEXT NOT NULL CHECK (role IN ('devops', 'finance', 'admin')) DEFAULT 'devops',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Create cloud_metrics table
+CREATE TABLE cloud_metrics (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   timestamp TIMESTAMPTZ NOT NULL,
   provider TEXT NOT NULL CHECK (provider IN ('aws', 'gcp', 'azure')),
   instance_id TEXT NOT NULL,
-  cpu FLOAT8 NOT NULL CHECK (cpu >= 0 AND cpu <= 100),
-  memory FLOAT8 NOT NULL CHECK (memory >= 0 AND memory <= 100),
-  network_in FLOAT8 NOT NULL CHECK (network_in >= 0),
-  network_out FLOAT8 NOT NULL CHECK (network_out >= 0),
-  cost_usd FLOAT8 NOT NULL CHECK (cost_usd >= 0),
+  cpu DOUBLE PRECISION NOT NULL,
+  memory DOUBLE PRECISION NOT NULL,
+  network_in DOUBLE PRECISION NOT NULL,
+  network_out DOUBLE PRECISION NOT NULL,
+  cost_inr DOUBLE PRECISION NOT NULL,
   state TEXT NOT NULL CHECK (state IN ('running', 'stopped', 'terminated'))
 );
 
+-- Create indexes
+CREATE INDEX idx_users_email ON users (email);
 CREATE INDEX idx_cloud_metrics_timestamp ON cloud_metrics (timestamp DESC);
+CREATE INDEX idx_cloud_metrics_user_id ON cloud_metrics (user_id);
+
+-- Enable RLS
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_metrics ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow all operations" ON cloud_metrics FOR ALL USING (true);`}
+
+-- Create policies
+CREATE POLICY "Allow all operations on users" ON users FOR ALL USING (true);
+CREATE POLICY "Allow all operations on cloud_metrics" ON cloud_metrics FOR ALL USING (true);`}
                 </pre>
               </div>
             )}

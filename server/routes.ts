@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { insertUserSchema, insertCloudResourceSchema, insertSuggestionSchema, insertCostHistorySchema } from "@shared/schema";
 import { createMockMetricsEngine } from "../shared/mockMetrics.js";
 import { supabase, ensureCloudMetricsTable } from "./lib/supabase.js";
-import { seedCloudMetrics, cleanOldMetrics } from "./lib/seedData.js";
+import { seedCloudMetrics, cleanOldMetrics, ensureDemoUsers } from "./lib/seedData.js";
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -264,17 +264,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const isConnected = await ensureCloudMetricsTable();
       if (!isConnected) {
         return res.status(500).json({ 
-          message: "Cannot connect to Supabase. Please ensure the table exists." 
+          message: "Cannot connect to Supabase. Please ensure the tables exist." 
         });
       }
 
-      // Clean old data and seed new data
-      await cleanOldMetrics();
-      const recordCount = await seedCloudMetrics(2); // 2 hours of data
+      // Ensure demo users exist
+      const users = await ensureDemoUsers();
+      if (users.length === 0) {
+        return res.status(500).json({
+          message: "Failed to create demo users"
+        });
+      }
+
+      // Clean old data and seed new data for the first user
+      const primaryUser = users[0];
+      await cleanOldMetrics(primaryUser.id);
+      const recordCount = await seedCloudMetrics(primaryUser.id, 2); // 2 hours of data
       
       res.json({ 
         message: "Database seeded successfully", 
-        records: recordCount 
+        records: recordCount,
+        user: { id: primaryUser.id, name: primaryUser.name, email: primaryUser.email }
       });
     } catch (error: any) {
       console.error('❌ Seeding failed:', error.message);
@@ -298,10 +308,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     const streamInterval = setInterval(async () => {
       try {
-        // Fetch new metrics since last timestamp
+        // Get the first user for demo purposes
+        const { data: users } = await supabase
+          .from('users')
+          .select('id')
+          .limit(1);
+          
+        if (!users || users.length === 0) {
+          res.write(`data: ${JSON.stringify({ error: 'No users found' })}\n\n`);
+          return;
+        }
+        
+        const userId = users[0].id;
+
+        // Fetch new metrics since last timestamp for this user
         const { data: metrics, error } = await supabase
           .from('cloud_metrics')
           .select('*')
+          .eq('user_id', userId)
           .gte('timestamp', lastTimestamp)
           .order('timestamp', { ascending: true })
           .limit(50);
@@ -332,7 +356,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               timestamp: time,
               cpu: metric.cpu,
               memory: metric.memory,
-              cost: metric.cost_usd * 100, // Convert to cents for display
+              cost: metric.cost_inr, // Already in INR
               provider: metric.provider
             });
 
@@ -346,7 +370,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 in: metric.network_in,
                 out: metric.network_out
               },
-              cost: metric.cost_usd,
+              cost: metric.cost_inr,
               state: metric.state
             });
 

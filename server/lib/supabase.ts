@@ -6,9 +6,10 @@ export const supabase = createClient(
   process.env.SUPABASE_ANON_KEY!
 );
 
-// Database types for cloud metrics
+// Database types for cloud metrics (updated for real schema)
 export interface CloudMetric {
   id: string;
+  user_id: string;
   timestamp: string;
   provider: 'aws' | 'gcp' | 'azure';
   instance_id: string;
@@ -16,8 +17,18 @@ export interface CloudMetric {
   memory: number;
   network_in: number;
   network_out: number;
-  cost_usd: number;
+  cost_inr: number;
   state: 'running' | 'stopped' | 'terminated';
+}
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  password_hash: string;
+  company?: string;
+  role: 'devops' | 'finance' | 'admin';
+  created_at: string;
 }
 
 // Helper function to ensure cloud_metrics table exists

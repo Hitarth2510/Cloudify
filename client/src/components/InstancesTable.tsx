@@ -84,7 +84,7 @@ const InstancesTable = ({ instances, className = "" }: InstancesTableProps) => {
               </span>
             </div>
             <div className="text-gray-500 dark:text-gray-400">
-              Total: ${totalCost.toFixed(3)}/hr
+              Total: ₹{totalCost.toFixed(2)}/hr
             </div>
           </div>
         </div>
@@ -153,7 +153,7 @@ const InstancesTable = ({ instances, className = "" }: InstancesTableProps) => {
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                    ${instance.hourlyUsd.toFixed(4)}/hr
+                    ₹{instance.hourlyUsd.toFixed(2)}/hr
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">

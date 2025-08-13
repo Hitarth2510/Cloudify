@@ -1,0 +1,62 @@
+{
+  "database": {
+    "name": "cloudpilot_ai",
+    "tables": [
+      {
+        "name": "users",
+        "description": "Stores user accounts with secure hashed passwords and role-based access.",
+        "columns": [
+          { "name": "id", "type": "UUID", "primary_key": true, "default": "gen_random_uuid()" },
+          { "name": "name", "type": "TEXT", "required": true },
+          { "name": "email", "type": "TEXT", "unique": true, "required": true },
+          { "name": "password_hash", "type": "TEXT", "required": true, "note": "Bcrypt hashed password" },
+          { "name": "company", "type": "TEXT", "required": false },
+          { "name": "role", "type": "TEXT", "required": true, "check_values": ["devops", "finance", "admin"], "default": "devops" },
+          { "name": "created_at", "type": "TIMESTAMPTZ", "default": "NOW()" }
+        ],
+        "indexes": [
+          { "name": "idx_users_email", "columns": ["email"] }
+        ]
+      },
+      {
+        "name": "cloud_metrics",
+        "description": "Stores per-user cloud infrastructure metrics, updated at intervals to simulate real-time monitoring.",
+        "columns": [
+          { "name": "id", "type": "UUID", "primary_key": true, "default": "gen_random_uuid()" },
+          { "name": "user_id", "type": "UUID", "foreign_key": { "table": "users", "column": "id", "on_delete": "CASCADE" } },
+          { "name": "timestamp", "type": "TIMESTAMPTZ", "required": true },
+          { "name": "provider", "type": "TEXT", "required": true, "check_values": ["aws", "gcp", "azure"] },
+          { "name": "instance_id", "type": "TEXT", "required": true },
+          { "name": "cpu", "type": "DOUBLE PRECISION", "required": true, "unit": "%" },
+          { "name": "memory", "type": "DOUBLE PRECISION", "required": true, "unit": "%" },
+          { "name": "network_in", "type": "DOUBLE PRECISION", "required": true, "unit": "MB/s" },
+          { "name": "network_out", "type": "DOUBLE PRECISION", "required": true, "unit": "MB/s" },
+          { "name": "cost_inr", "type": "DOUBLE PRECISION", "required": true, "unit": "₹" },
+          { "name": "state", "type": "TEXT", "required": true, "check_values": ["running", "stopped", "terminated"] }
+        ],
+        "indexes": [
+          { "name": "idx_cloud_metrics_timestamp", "columns": ["timestamp"] },
+          { "name": "idx_cloud_metrics_user_id", "columns": ["user_id"] }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "from_table": "cloud_metrics",
+        "from_column": "user_id",
+        "to_table": "users",
+        "to_column": "id",
+        "relation_type": "many_to_one",
+        "cascade_on_delete": true
+      }
+    ],
+    "demo_data": {
+      "users": [
+        { "name": "Ravi Sharma", "email": "ravi.sharma@example.com", "password": "ravi123", "role": "devops" },
+        { "name": "Ananya Iyer", "email": "ananya.iyer@example.com", "password": "ananya123", "role": "finance" },
+        { "name": "Vikram Desai", "email": "vikram.desai@example.com", "password": "vikram123", "role": "admin" }
+      ],
+      "cloud_metrics_sample": "3 providers × 2 instances each, realistic CPU/memory/network usage, updated every 5 seconds, cost stored in INR."
+    }
+  }
+}
