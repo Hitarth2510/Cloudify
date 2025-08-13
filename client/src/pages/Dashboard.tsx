@@ -290,7 +290,6 @@ export function Dashboard({ onShowToast }: DashboardProps) {
           className="mb-8"
         >
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <PerformanceChart />
             <CostChart />
             <ProviderChart />
             <NetworkChart />
