@@ -1,0 +1,51 @@
+Goal: Stream realistic, provider-flavored mock metrics to the dashboard every 5s via SSE, including instance-like IDs and timestamps.
+
+Prompt to AI:
+
+Implement a deterministic mock metrics engine that streams to clients via Server-Sent Events (SSE).
+
+In lib/types.ts, define:
+
+ts
+Copy
+Edit
+export type CloudProvider = 'aws' | 'gcp' | 'azure';
+export interface Instance {
+  id: string; provider: CloudProvider; type: string; region: string;
+  vcpu: number; memGb: number; hourlyUsd: number; state: 'running'|'stopped'|'terminated';
+}
+export interface MetricPoint { ts: number; cpu: number; mem: number; netIn: number; netOut: number; costUsd: number; instances: number; }
+export interface StreamEnvelope { scenario: string; points: MetricPoint[]; instances: Instance[]; }
+In lib/mock.ts, create a seeded PRNG and functions to generate:
+
+stable instance catalogs with real-looking IDs (e.g., i-0e4acfa45d3)
+
+per-provider price hints (fixed tables)
+
+time-series points for cpu, mem, netIn, netOut, costUsd, instances (use sinusoidal patterns + noise).
+Ensure outputs are deterministic from a scenario key.
+
+In app/api/stream/route.ts, implement SSE:
+
+Accept ?scenario=steady|spiky|idle (default steady).
+
+Every 5s, append a new MetricPoint and emit a StreamEnvelope JSON event.
+
+Use proper headers: Content-Type: text/event-stream, Cache-Control: no-cache, Connection: keep-alive.
+
+In app/(app)/dashboard/page.tsx, open the SSE stream on mount, keep last N (e.g., 60) points in state, and render:
+
+Line chart (MetricChart) for CPU/Cost over time (no seaborn; just simple SVG/Canvas or a light chart lib you prefer in React).
+
+InstanceTable listing instances with provider logos, type, region, hourly cost, and state.
+
+Visual polish: subtle tick updates, timestamp badges, provider glyphs.
+
+Acceptance criteria:
+
+Reloading the page preserves deterministic shapes for the same scenario.
+
+Every 5s, charts and table update smoothly without flicker.
+
+Instance IDs look real; costs increment logically with instances.
+
