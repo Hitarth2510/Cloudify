@@ -1,0 +1,78 @@
+{
+  "task": "Replace demo authentication with secure, real authentication using Supabase + bcrypt",
+  "tech_stack": {
+    "frontend": "Next.js 14 App Router + TypeScript + TailwindCSS",
+    "backend": "Next.js API routes",
+    "database": "Supabase (PostgreSQL)",
+    "password_security": "bcrypt password hashing + verification"
+  },
+  "steps": [
+    {
+      "step": 1,
+      "description": "Frontend login form",
+      "details": [
+        "Create a `/login` page with email and password inputs.",
+        "Use form validation to ensure fields are not empty and email is valid.",
+        "On submit, send a POST request to `/api/auth/login`."
+      ]
+    },
+    {
+      "step": 2,
+      "description": "API route for login",
+      "details": [
+        "In `/app/api/auth/login/route.ts`, accept `email` and `password` from the request body.",
+        "Query Supabase `users` table for a matching email.",
+        "If no user found, return 401 Unauthorized.",
+        "If found, compare provided password with `password_hash` using bcrypt's `compare` function."
+      ]
+    },
+    {
+      "step": 3,
+      "description": "Session management",
+      "details": [
+        "If password is correct, create a signed JWT (using `jsonwebtoken`) containing user ID and role.",
+        "Send JWT back to client via HTTP-only cookie for security.",
+        "Redirect the user to `/dashboard` after successful login."
+      ]
+    },
+    {
+      "step": 4,
+      "description": "Protected routes",
+      "details": [
+        "Create middleware in `/middleware.ts` to check for valid JWT cookie on protected routes.",
+        "If invalid or missing, redirect to `/login`."
+      ]
+    },
+    {
+      "step": 5,
+      "description": "Password hashing on signup",
+      "details": [
+        "If you implement signup, hash the password with bcrypt before inserting into `users` table.",
+        "Use a salt round of at least 10 for security."
+      ]
+    },
+    {
+      "step": 6,
+      "description": "Logout functionality",
+      "details": [
+        "Create `/api/auth/logout` route that clears the HTTP-only cookie.",
+        "Redirect user to `/login`."
+      ]
+    },
+    {
+      "step": 7,
+      "description": "Demo data removal",
+      "details": [
+        "Delete hardcoded/fake login credentials in frontend.",
+        "Ensure all authentication now relies solely on Supabase `users` table data."
+      ]
+    }
+  ],
+  "acceptance_criteria": [
+    "User can log in with credentials stored in `users` table.",
+    "Password verification is done using bcrypt, never storing plain text passwords.",
+    "Authenticated users are redirected to their own dashboard.",
+    "Unauthorized users cannot access `/dashboard` or API routes.",
+    "JWT stored in HTTP-only cookie to prevent XSS attacks."
+  ]
+}
