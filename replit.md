@@ -2,9 +2,9 @@
 
 ## Overview
 
-Cloudify is a smart multi-cloud cost optimization dashboard designed for hackathon demos, providing AI-powered insights and interactive simulations for reducing cloud costs across AWS, GCP, and Azure. The application features real-time KPI tracking, savings simulation, enhanced visualizations, live scenario demonstrations, and **real-time metrics streaming via Server-Sent Events (SSE)** to engage judges and showcase optimization capabilities.
+Cloudify is a production-ready multi-cloud cost optimization dashboard providing real-time insights for reducing cloud costs across AWS, GCP, and Azure. The application features live KPI tracking, performance monitoring, cost analysis, and **real-time metrics streaming via Server-Sent Events (SSE)** from a Supabase database.
 
-The platform is built as a production-ready MVP with comprehensive mock data for demo purposes, featuring a modern React frontend with TypeScript, enhanced animations, loading states, and interactive elements. It includes demo scenario buttons, circular health scores, dual-line forecast charts, polished UI components optimized for live presentations, and **live streaming metrics with deterministic mock data generation** that updates every 5 seconds.
+The platform is built as a production MVP that works exclusively with authentic database data, featuring a modern React frontend with TypeScript, animations, loading states, and interactive elements. It includes real-time streaming metrics, live instance monitoring, cost tracking in Indian Rupees (₹), and **authentic data streaming from Supabase** that updates every 5 seconds.
 
 ## User Preferences
 
@@ -25,20 +25,22 @@ The frontend follows a component-based architecture with clear separation of con
 
 ### Backend Architecture
 - **Express.js** server with TypeScript for API endpoints
-- **RESTful API design** with structured route handling
-- **In-memory storage** implementation with interface abstraction for easy database migration
-- **Middleware pipeline** for request logging, JSON parsing, and error handling
+- **Supabase integration** with real-time data streaming
+- **Server-Sent Events (SSE)** for live metrics streaming
+- **Database seeding system** for realistic cloud metrics generation
+- **User management** with authentication-ready architecture
 - **Development/Production** environment separation with Vite integration
 
-The backend implements a clean separation between storage interfaces and business logic, making it easy to swap storage implementations. API routes are organized by feature and include comprehensive error handling.
+The backend implements direct Supabase integration for all data operations. API routes are organized by feature and include comprehensive error handling for database operations.
 
 ### Data Storage Solutions
-- **Drizzle ORM** configured for PostgreSQL with schema definitions
-- **PostgreSQL** database setup through Neon serverless connection
-- **Schema-first approach** with Zod validation for type safety
-- **Migration system** using Drizzle Kit for database versioning
+- **Supabase PostgreSQL** database with real-time capabilities
+- **Schema-first approach** with user and cloud_metrics tables
+- **Foreign key relationships** linking metrics to specific users
+- **Real-time subscriptions** for live data streaming
+- **Cost tracking in Indian Rupees (₹)** for localized pricing
 
-The database schema includes tables for users, cloud resources, cost history, and optimization suggestions. All database interactions are abstracted through the storage interface pattern.
+The database schema includes users table with role-based access and cloud_metrics table with comprehensive performance and cost data. All interactions use authentic database operations with no mock data dependencies.
 
 ### Authentication and Authorization
 - **Custom authentication** system with email/password

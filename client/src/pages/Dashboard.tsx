@@ -1,49 +1,32 @@
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { DollarSign, PiggyBank, Activity, Bell, Search, Download, Calculator, TrendingUp, TrendingDown } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar } from 'recharts';
-import { useAppContext } from '@/contexts/AppContext';
-import { mockCostHistory, mockCloudResources, calculateTotals } from '@/lib/mockData';
-import { CircularHealthScore } from '@/components/CircularHealthScore';
-import { ScenarioButtons } from '@/components/ScenarioButtons';
-import { KPICardSkeleton, ChartSkeleton } from '@/components/LoadingSkeletons';
-import { MultiCloudToggle } from '@/components/MultiCloudToggle';
-import { RealTimeRefreshButton } from '@/components/RealTimeRefreshButton';
-import { AISuggestionsPanel } from '@/components/AISuggestionsPanel';
-import { SavingsForecastChart } from '@/components/SavingsForecastChart';
-import { SecureActionModal } from '@/components/SecureActionModal';
+import { 
+  TrendingUp, 
+  TrendingDown, 
+  DollarSign, 
+  Activity,
+  RefreshCw,
+  Database,
+  AlertTriangle,
+  CheckCircle
+} from 'lucide-react';
+
 import MetricsChart from '@/components/MetricsChart';
 import InstancesTable from '@/components/InstancesTable';
-import ScenarioSelector from '@/components/ScenarioSelector';
 import { DatabaseSetup } from '@/components/DatabaseSetup';
-import useMetricsStream from '@/hooks/useMetricsStream';
 import { useSupabaseStream } from '@/hooks/useSupabaseStream';
-import { useState, useEffect } from 'react';
 
 interface DashboardProps {
   onShowToast: (message: string, type: 'success' | 'info' | 'warning' | 'error') => void;
 }
 
 export function Dashboard({ onShowToast }: DashboardProps) {
-  const { state, dispatch, triggerScenario } = useAppContext();
-  const [isLoading, setIsLoading] = useState(true);
-  const [animatedTotals, setAnimatedTotals] = useState(calculateTotals(mockCloudResources, false));
-  const [showAIPanel, setShowAIPanel] = useState(true);
-  const [appliedSavings, setAppliedSavings] = useState(0);
-  const [secureActionModal, setSecureActionModal] = useState<{
-    isOpen: boolean;
-    action: string;
-    resourceName: string;
-    resourceType: string;
-  }>({ isOpen: false, action: '', resourceName: '', resourceType: '' });
-
-  // Database status and streaming
   const [databaseStatus, setDatabaseStatus] = useState<any>(null);
   
-  // Only use Supabase streaming - no more mock data
+  // Real-time Supabase streaming
   const supabaseStream = useSupabaseStream();
   
   // Convert Supabase format to component format
@@ -51,625 +34,248 @@ export function Dashboard({ onShowToast }: DashboardProps) {
     ts: p.timestamp,
     cpu: p.cpu,
     mem: p.memory,
-    cost: p.cost, // Already in INR
-    costUsd: p.cost, // Keep for compatibility
-    netIn: 0, // Not used in current chart
-    netOut: 0, // Not used in current chart
+    cost: p.cost,
+    costUsd: p.cost, // INR value used as cost
+    netIn: 0,
+    netOut: 0,
     provider: p.provider,
-    instances: [] // Required by interface
+    instances: []
   }));
 
   const instances = supabaseStream.instances.map(i => ({
     id: i.id,
     provider: i.provider,
-    type: 'Cloud Instance', // Simplified for real data
-    region: 'India', // For INR pricing
+    type: 'Cloud Instance',
+    region: 'India',
     cpu: i.cpu,
     memory: i.memory,
-    vcpu: 2, // Default value
-    memGb: 4, // Default value 
-    hourlyUsd: i.cost, // Actually INR now
+    vcpu: 2,
+    memGb: 4,
+    hourlyUsd: i.cost, // Actually INR
     state: i.state,
     network: i.network
   }));
 
   const { isConnected, isReconnecting, streamError } = supabaseStream;
+
+  // Calculate real-time metrics from database data
+  const totalCost = instances
+    .filter(i => i.state === 'running')
+    .reduce((sum, i) => sum + i.hourlyUsd, 0);
+    
+  const runningInstances = instances.filter(i => i.state === 'running').length;
+  const totalInstances = instances.length;
   
-  const totals = calculateTotals(mockCloudResources, state.optimizationsApplied);
-  
-  // Simulate loading and animate totals on changes
-  useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 800);
-    return () => clearTimeout(timer);
-  }, []);
-  
-  useEffect(() => {
-    const timer = setTimeout(() => setAnimatedTotals(totals), 200);
-    return () => clearTimeout(timer);
-  }, [state.optimizationsApplied, state.lastScenario]);
-  
-  // Filter cost data based on selected provider
-  const chartData = mockCostHistory.slice(-10).map(entry => ({
-    date: entry.date.getDate(),
-    cost: state.currentProvider === 'all' ? entry.totalCost :
-          state.currentProvider === 'aws' ? entry.awsCost! :
-          state.currentProvider === 'gcp' ? entry.gcpCost! :
-          entry.azureCost!,
-  }));
-
-  const handleOptimizationToggle = (checked: boolean) => {
-    dispatch({ type: 'TOGGLE_OPTIMIZATIONS' });
-    if (checked) {
-      onShowToast('Optimizations applied! Projected savings: $2,341/month', 'success');
-    } else {
-      onShowToast('Optimizations removed. Showing current state.', 'info');
-    }
-  };
-
-  const handleProviderChange = (provider: string) => {
-    dispatch({ type: 'SET_CURRENT_PROVIDER', payload: provider });
-    onShowToast(`Switched to ${provider === 'all' ? 'All Clouds' : provider.toUpperCase()} view`, 'info');
-  };
-
-  const handleRefresh = () => {
-    onShowToast('Data refreshed successfully', 'success');
-  };
-
-  const handleApplySuggestion = (amount: number) => {
-    setAppliedSavings(prev => prev + amount);
-    onShowToast(`Applied optimization: ₹${amount.toLocaleString()}/month savings`, 'success');
-  };
-
-  const handleSecureAction = (action: string, resourceName: string, resourceType: string) => {
-    setSecureActionModal({
-      isOpen: true,
-      action,
-      resourceName,
-      resourceType
-    });
-  };
-
-  const handleSecureActionConfirm = () => {
-    const { action, resourceName } = secureActionModal;
-    onShowToast(`${action} action completed for ${resourceName}`, 'success');
-    setSecureActionModal({ isOpen: false, action: '', resourceName: '', resourceType: '' });
-  };
-
-  // Provider spend data for pie chart
-  const providerSpendData = [
-    { name: 'AWS', value: 8200, color: '#FF9900' },
-    { name: 'GCP', value: 3100, color: '#4285F4' },
-    { name: 'Azure', value: 1700, color: '#0078D4' }
-  ];
-
-  // Last 7 days spend data for bar chart
-  const last7DaysData = mockCostHistory.slice(-7).map((entry, index) => ({
-    day: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][index],
-    spend: entry.totalCost / 30 // Convert monthly to daily
-  }));
-
-  const kpiCards = [
-    {
-      title: 'Total Monthly Spend',
-      value: `$${animatedTotals.totalSpend.toLocaleString()}`,
-      change: '+23% vs last month',
-      icon: DollarSign,
-      color: 'bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400',
-      trend: 'up'
-    },
-    {
-      title: 'Projected Savings (if applied)',
-      value: `$${animatedTotals.projectedSavings.toLocaleString()}`,
-      change: '18% potential reduction',
-      icon: PiggyBank,
-      color: 'bg-emerald-100 dark:bg-emerald-900 text-emerald-600 dark:text-emerald-400',
-      trend: 'down'
-    },
-    {
-      title: 'Active Alerts',
-      value: animatedTotals.activeAlerts.toString(),
-      change: animatedTotals.activeAlerts > 5 ? 'Requires attention' : 'Under control',
-      icon: Bell,
-      color: animatedTotals.activeAlerts > 5 ? 'bg-red-100 dark:bg-red-900 text-red-600 dark:text-red-400' : 'bg-emerald-100 dark:bg-emerald-900 text-emerald-600 dark:text-emerald-400',
-      trend: animatedTotals.activeAlerts > 5 ? 'up' : 'down'
-    }
-  ];
-
-  const quickActions = [
-    {
-      label: 'Run Full Scan',
-      icon: Search,
-      variant: 'default' as const,
-      action: () => onShowToast('Full scan initiated. This may take a few minutes...', 'info')
-    },
-    {
-      label: 'Download Report (PDF)',
-      icon: Download,
-      variant: 'outline' as const,
-      action: () => onShowToast('Report download started. Check your downloads folder.', 'success')
-    },
-    {
-      label: 'Set Budget',
-      icon: Calculator,
-      variant: 'outline' as const,
-      action: () => {
-        const budget = prompt('Set your monthly budget (USD):');
-        if (budget) {
-          onShowToast(`Monthly budget set to $${parseInt(budget).toLocaleString()}`, 'success');
-        }
-      }
-    }
-  ];
+  const avgCpu = instances.length > 0 
+    ? instances.reduce((sum, i) => sum + i.cpu, 0) / instances.length 
+    : 0;
+    
+  const avgMemory = instances.length > 0 
+    ? instances.reduce((sum, i) => sum + i.memory, 0) / instances.length 
+    : 0;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Demo Scenario Buttons */}
-      <ScenarioButtons onShowToast={onShowToast} onTriggerScenario={triggerScenario} />
-      
-      {/* New Dashboard Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-        <MultiCloudToggle 
-          currentProvider={state.currentProvider}
-          onProviderChange={handleProviderChange}
-        />
-        <div className="flex items-center space-x-4">
-          <RealTimeRefreshButton 
-            onRefresh={handleRefresh}
-            currentProvider={state.currentProvider}
-          />
-          <Button
-            variant="outline"
-            onClick={() => setShowAIPanel(!showAIPanel)}
-            className="flex items-center space-x-2"
-          >
-            🤖 AI Panel {showAIPanel ? 'Hide' : 'Show'}
-          </Button>
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        {kpiCards.map((card, index) => {
-          const Icon = card.icon;
-          const TrendIcon = card.trend === 'up' ? TrendingUp : TrendingDown;
-          
-          return (
-            <motion.div
-              key={card.title}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
-            >
-              {isLoading ? (
-                <KPICardSkeleton />
-              ) : (
-                <Card className="hover:shadow-lg transition-shadow duration-200">
-                  <CardContent className="p-6">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm font-medium text-muted-foreground">{card.title}</p>
-                        <motion.p 
-                          className="text-3xl font-bold my-2"
-                          animate={{ scale: [1, 1.05, 1] }}
-                          transition={{ duration: 0.3 }}
-                        >
-                          {card.value}
-                        </motion.p>
-                        <p className={`text-sm flex items-center ${card.trend === 'up' ? 'text-red-500' : 'text-emerald-500'}`}>
-                          <TrendIcon size={14} className="mr-1" />
-                          {card.change}
-                        </p>
-                      </div>
-                      <div className={`w-16 h-16 rounded-xl flex items-center justify-center ${card.color} shadow-sm`}>
-                        <Icon size={24} />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-            </motion.div>
-          );
-        })}
-        
-        {/* Cloud Health Score Card */}
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Header */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
+          className="mb-8"
         >
-          {isLoading ? (
-            <KPICardSkeleton />
-          ) : (
-            <Card className="hover:shadow-lg transition-shadow duration-200">
-              <CardContent className="p-6 flex flex-col items-center">
-                <p className="text-sm font-medium text-muted-foreground mb-4">Cloud Health Score</p>
-                <CircularHealthScore score={animatedTotals.healthScore} size={100} />
-              </CardContent>
-            </Card>
-          )}
-        </motion.div>
-      </div>
-
-      {/* Charts Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 mb-8">
-        {/* Cost Trend Chart */}
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.4 }}
-          className="lg:col-span-2"
-        >
-          {isLoading ? (
-            <ChartSkeleton height={300} />
-          ) : (
-            <Card className="hover:shadow-lg transition-shadow duration-200">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>30-Day Cost Trend</CardTitle>
-                  <div className="text-sm text-muted-foreground">
-                    Provider: {state.currentProvider === 'all' ? 'All' : state.currentProvider.toUpperCase()}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="h-[300px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={chartData}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis dataKey="date" className="stroke-muted-foreground" />
-                      <YAxis 
-                        className="stroke-muted-foreground"
-                        tickFormatter={(value) => `$${value.toLocaleString()}`}
-                      />
-                      <Tooltip 
-                        formatter={(value: number) => [`$${value.toLocaleString()}`, 'Cost']}
-                        labelFormatter={(label) => `Day ${label}`}
-                      />
-                      <Line 
-                        type="monotone" 
-                        dataKey="cost" 
-                        stroke="hsl(var(--primary))" 
-                        strokeWidth={3}
-                        dot={false}
-                        strokeLinecap="round"
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </motion.div>
-
-        {/* Provider Spend Pie Chart */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.5 }}
-        >
-          {isLoading ? (
-            <ChartSkeleton height={200} />
-          ) : (
-            <Card className="hover:shadow-lg transition-shadow duration-200">
-              <CardHeader>
-                <CardTitle className="text-lg">Provider Spend</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="h-[200px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={providerSpendData}
-                        cx="50%"
-                        cy="50%"
-                        outerRadius={60}
-                        dataKey="value"
-                        startAngle={90}
-                        endAngle={450}
-                      >
-                        {providerSpendData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip formatter={(value: number) => `$${value.toLocaleString()}`} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="space-y-2">
-                  {providerSpendData.map((item) => (
-                    <div key={item.name} className="flex items-center justify-between text-sm">
-                      <div className="flex items-center">
-                        <div 
-                          className="w-3 h-3 rounded-full mr-2" 
-                          style={{ backgroundColor: item.color }}
-                        ></div>
-                        <span>{item.name}</span>
-                      </div>
-                      <span className="font-medium">${item.value.toLocaleString()}</span>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </motion.div>
-
-        {/* Last 7 Days Bar Chart */}
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.6 }}
-        >
-          {isLoading ? (
-            <ChartSkeleton height={200} />
-          ) : (
-            <Card className="hover:shadow-lg transition-shadow duration-200">
-              <CardHeader>
-                <CardTitle className="text-lg">Last 7 Days</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="h-[200px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={last7DaysData}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis dataKey="day" className="stroke-muted-foreground" />
-                      <YAxis 
-                        className="stroke-muted-foreground"
-                        tickFormatter={(value) => `$${Math.round(value)}`}
-                      />
-                      <Tooltip 
-                        formatter={(value: number) => [`$${Math.round(value)}`, 'Daily Spend']}
-                      />
-                      <Bar 
-                        dataKey="spend" 
-                        fill="hsl(var(--primary))" 
-                        radius={[4, 4, 0, 0]}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </motion.div>
-      </div>
-
-      {/* Savings Simulation Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-        <div className="lg:col-span-1"></div>
-
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.7 }}
-        >
-          {isLoading ? (
-            <ChartSkeleton height={400} />
-          ) : (
-            <Card className="hover:shadow-lg transition-shadow duration-200">
-              <CardHeader>
-                <CardTitle>💡 Savings Simulation</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="flex items-center space-x-2">
-                  <Switch
-                    id="optimizations"
-                    checked={state.optimizationsApplied}
-                    onCheckedChange={handleOptimizationToggle}
-                  />
-                  <Label htmlFor="optimizations" className="text-sm font-medium">
-                    Apply suggested optimizations
-                  </Label>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Immediately see projected impact
-                </p>
-
-                <div className="space-y-4">
-                  <div className="flex justify-between">
-                    <span className="text-sm">Current monthly cost:</span>
-                    <motion.span 
-                      className="font-medium"
-                      animate={{ scale: [1, 1.02, 1] }}
-                      transition={{ duration: 0.3 }}
-                    >
-                      ${animatedTotals.totalSpend.toLocaleString()}
-                    </motion.span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-sm">Potential savings:</span>
-                    <motion.span 
-                      className="font-medium text-emerald-600 dark:text-emerald-400"
-                      animate={{ scale: [1, 1.05, 1] }}
-                      transition={{ duration: 0.3 }}
-                    >
-                      -${animatedTotals.projectedSavings.toLocaleString()}
-                    </motion.span>
-                  </div>
-                  <hr className="border-border" />
-                  <div className="flex justify-between font-semibold">
-                    <span>Optimized cost:</span>
-                    <motion.span 
-                      className="text-emerald-600 dark:text-emerald-400"
-                      animate={{ scale: [1, 1.1, 1] }}
-                      transition={{ duration: 0.4 }}
-                    >
-                      ${(animatedTotals.totalSpend - animatedTotals.projectedSavings).toLocaleString()}
-                    </motion.span>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <h4 className="text-sm font-medium">🎯 Top Opportunities:</h4>
-                  <div className="space-y-2">
-                    <motion.div 
-                      className="text-xs bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3 flex items-center"
-                      whileHover={{ scale: 1.02 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <div className="w-3 h-3 bg-red-500 rounded-full mr-3"></div>
-                      <div className="flex-1">
-                        <div className="font-medium text-red-700 dark:text-red-400">3 idle EC2 instances</div>
-                        <div className="text-red-600 dark:text-red-300">Save $340/month</div>
-                      </div>
-                    </motion.div>
-                    <motion.div 
-                      className="text-xs bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-3 flex items-center"
-                      whileHover={{ scale: 1.02 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <div className="w-3 h-3 bg-amber-500 rounded-full mr-3"></div>
-                      <div className="flex-1">
-                        <div className="font-medium text-amber-700 dark:text-amber-400">Oversized RDS</div>
-                        <div className="text-amber-600 dark:text-amber-300">Save $450/month</div>
-                      </div>
-                    </motion.div>
-                    <motion.div 
-                      className="text-xs bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3 flex items-center"
-                      whileHover={{ scale: 1.02 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <div className="w-3 h-3 bg-blue-500 rounded-full mr-3"></div>
-                      <div className="flex-1">
-                        <div className="font-medium text-blue-700 dark:text-blue-400">Unused storage</div>
-                        <div className="text-blue-600 dark:text-blue-300">Save $280/month</div>
-                      </div>
-                    </motion.div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </motion.div>
-      </div>
-
-      {/* Database Setup Section */}
-      <DatabaseSetup onStatusChange={setDatabaseStatus} />
-
-      {/* Database Status */}
-      <Card className="mb-6">
-        <CardContent className="p-4">
           <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+                Cloud Cost Dashboard
+              </h1>
+              <p className="mt-2 text-gray-600 dark:text-gray-400">
+                Real-time monitoring of your cloud infrastructure costs and performance
+              </p>
+            </div>
             <div className="flex items-center gap-2">
-              <Label>Live Database Stream:</Label>
-              <span className="text-sm text-muted-foreground">
-                Real-time cloud metrics from Supabase
+              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                isConnected 
+                  ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' 
+                  : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+              }`}>
+                {isConnected ? (
+                  <>
+                    <CheckCircle className="w-3 h-3 mr-1" />
+                    Live
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle className="w-3 h-3 mr-1" />
+                    Disconnected
+                  </>
+                )}
               </span>
-            </div>
-            <div className="text-sm text-muted-foreground">
-              {isConnected ? '🟢 Connected' : '🔴 Disconnected'}
+              {isReconnecting && (
+                <RefreshCw className="w-4 h-4 animate-spin text-blue-500" />
+              )}
             </div>
           </div>
-          {databaseStatus?.needsSeeding && (
-            <div className="mt-2 text-sm text-yellow-600 dark:text-yellow-400">
-              Database needs seeding before streaming can begin
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Real-time Metrics Section */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.8 }}
-        className="mb-8"
-      >
-        <div className="grid grid-cols-1 gap-6 mb-6">
-          {/* Real-time Metrics Chart */}
-          <MetricsChart points={points} />
-        </div>
-        
-        {/* Live Instances Table */}
-        <InstancesTable instances={instances} />
-        
-        {/* Stream Status */}
-        {streamError && (
-          <div className="mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
-            <p className="text-sm text-red-700 dark:text-red-400">
-              Stream Error: {streamError}
-            </p>
-          </div>
-        )}
-        
-        {isReconnecting && (
-          <div className="mt-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
-            <p className="text-sm text-yellow-700 dark:text-yellow-400">
-              Reconnecting to metrics stream...
-            </p>
-          </div>
-        )}
-      </motion.div>
-
-      {/* Enhanced Dashboard Components Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-        {/* AI Suggestions Panel */}
-        {showAIPanel && (
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.5 }}
-            className="lg:col-span-1"
-          >
-            <AISuggestionsPanel 
-              onShowToast={onShowToast}
-              onUpdateSavings={handleApplySuggestion}
-              currentProvider={state.currentProvider}
-            />
-          </motion.div>
-        )}
-        
-        {/* Savings Forecast Chart */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6 }}
-          className={showAIPanel ? "lg:col-span-2" : "lg:col-span-3"}
-        >
-          <SavingsForecastChart appliedSavings={appliedSavings} />
         </motion.div>
-      </div>
 
-      {/* Quick Actions */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.7 }}
-      >
-        <Card>
-          <CardHeader>
-            <CardTitle>Quick Actions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-4">
-              {quickActions.map((action, index) => {
-                const Icon = action.icon;
-                return (
-                  <Button
-                    key={action.label}
-                    variant={action.variant}
-                    onClick={action.action}
-                    className="flex items-center"
-                  >
-                    <Icon size={16} className="mr-2" />
-                    {action.label}
-                  </Button>
-                );
-              })}
+        {/* Database Setup */}
+        <DatabaseSetup onStatusChange={setDatabaseStatus} />
+
+        {/* Connection Status */}
+        <Card className="mb-6">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Database className="w-4 h-4" />
+                <Label>Database Connection:</Label>
+                <span className="text-sm text-muted-foreground">
+                  Real-time streaming from Supabase
+                </span>
+              </div>
+              <div className="text-sm text-muted-foreground">
+                {databaseStatus?.connected ? '🟢 Connected' : '🔴 Not Connected'}
+              </div>
             </div>
+            {streamError && (
+              <div className="mt-2 text-sm text-red-600 dark:text-red-400">
+                Stream Error: {streamError}
+              </div>
+            )}
+            {databaseStatus?.needsSeeding && (
+              <div className="mt-2 text-sm text-yellow-600 dark:text-yellow-400">
+                Database needs seeding before metrics will appear
+              </div>
+            )}
           </CardContent>
         </Card>
-      </motion.div>
-      
-      {/* Secure Action Modal */}
-      <SecureActionModal
-        isOpen={secureActionModal.isOpen}
-        onClose={() => setSecureActionModal({ isOpen: false, action: '', resourceName: '', resourceType: '' })}
-        action={secureActionModal.action}
-        resourceName={secureActionModal.resourceName}
-        resourceType={secureActionModal.resourceType}
-        onConfirm={handleSecureActionConfirm}
-      />
+
+        {/* Real-time KPI Cards */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
+        >
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Cost</CardTitle>
+              <DollarSign className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">₹{totalCost.toFixed(2)}/hr</div>
+              <p className="text-xs text-muted-foreground">
+                Real-time hourly rate
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Running Instances</CardTitle>
+              <Activity className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{runningInstances}/{totalInstances}</div>
+              <p className="text-xs text-muted-foreground">
+                Active cloud resources
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Avg CPU Usage</CardTitle>
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{avgCpu.toFixed(1)}%</div>
+              <p className="text-xs text-muted-foreground">
+                Across all instances
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Avg Memory Usage</CardTitle>
+              <TrendingDown className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{avgMemory.toFixed(1)}%</div>
+              <p className="text-xs text-muted-foreground">
+                Memory utilization
+              </p>
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* Real-time Metrics Chart */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="mb-8"
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle>Real-time Performance Metrics</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {points.length > 0 ? (
+                <MetricsChart points={points} />
+              ) : (
+                <div className="h-64 flex items-center justify-center text-muted-foreground">
+                  <div className="text-center">
+                    <Database className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p>No metrics data available</p>
+                    <p className="text-sm">Seed the database to see real-time charts</p>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* Live Instances Table */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.6 }}
+          className="mb-8"
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle>Live Cloud Instances</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {instances.length > 0 ? (
+                <InstancesTable instances={instances} />
+              ) : (
+                <div className="h-32 flex items-center justify-center text-muted-foreground">
+                  <div className="text-center">
+                    <Activity className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                    <p>No instances found</p>
+                    <p className="text-sm">Seed the database to see instance data</p>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* Status Footer */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.8 }}
+          className="text-center text-sm text-muted-foreground"
+        >
+          <p>
+            Powered by real-time data from Supabase • 
+            Updates every 5 seconds • 
+            All costs in Indian Rupees (₹)
+          </p>
+        </motion.div>
+      </div>
     </div>
   );
 }
