@@ -6,11 +6,12 @@ import { z } from "zod";
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  password_hash: text("password_hash").notNull(), // Changed to password_hash for bcrypt
   email: text("email").notNull().unique(),
   companyName: text("company_name"),
   monthlyBudget: integer("monthly_budget"),
   selectedProvider: text("selected_provider"),
+  role: text("role").notNull().default("devops"), // Add role field
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -58,6 +59,27 @@ export const costHistory = pgTable("cost_history", {
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
   createdAt: true,
+  password_hash: true, // Don't allow direct password_hash insertion
+}).extend({
+  password: z.string().min(6, "Password must be at least 6 characters"), // Add plain password field for validation
+});
+
+// Login schema
+export const loginSchema = z.object({
+  email: z.string().email("Invalid email format"),
+  password: z.string().min(1, "Password is required"),
+});
+
+// User response schema (without sensitive data)
+export const userResponseSchema = z.object({
+  id: z.string(),
+  username: z.string(),
+  email: z.string(),
+  companyName: z.string().optional(),
+  monthlyBudget: z.number().optional(),
+  selectedProvider: z.string().optional(),
+  role: z.string(),
+  createdAt: z.date().optional(),
 });
 
 export const insertCloudResourceSchema = createInsertSchema(cloudResources).omit({
@@ -107,6 +129,8 @@ export interface StreamEnvelope {
 }
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
+export type LoginRequest = z.infer<typeof loginSchema>;
+export type UserResponse = z.infer<typeof userResponseSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertCloudResource = z.infer<typeof insertCloudResourceSchema>;
 export type CloudResource = typeof cloudResources.$inferSelect;

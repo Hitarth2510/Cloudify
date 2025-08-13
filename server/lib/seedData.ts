@@ -1,4 +1,5 @@
 import { supabase, CloudMetric, User } from './supabase.js';
+import { hashPassword } from './auth.js';
 
 // Provider configurations with realistic instance types and pricing
 // Updated for Indian pricing in INR (1 USD ≈ 83 INR)
@@ -152,12 +153,33 @@ export async function cleanOldMetrics(userId?: string) {
   }
 }
 
-// Create demo users if they don't exist
+// Create demo users with proper bcrypt hashed passwords
 export async function ensureDemoUsers() {
   const demoUsers = [
-    { name: 'Ravi Sharma', email: 'ravi.sharma@example.com', role: 'devops' as const },
-    { name: 'Ananya Iyer', email: 'ananya.iyer@example.com', role: 'finance' as const },
-    { name: 'Vikram Desai', email: 'vikram.desai@example.com', role: 'admin' as const }
+    { 
+      name: 'Ravi Sharma', 
+      email: 'ravi.sharma@example.com', 
+      username: 'ravi.sharma',
+      password: 'password123',
+      role: 'devops' as const,
+      company: 'TechCorp India'
+    },
+    { 
+      name: 'Priya Patel', 
+      email: 'priya.patel@example.com', 
+      username: 'priya.patel',
+      password: 'password123',
+      role: 'finance' as const,
+      company: 'FinanceFlow Ltd'
+    },
+    { 
+      name: 'System Admin', 
+      email: 'admin@cloudify.com', 
+      username: 'admin',
+      password: 'admin123',
+      role: 'admin' as const,
+      company: 'Cloudify'
+    }
   ];
 
   const createdUsers: User[] = [];
@@ -171,26 +193,35 @@ export async function ensureDemoUsers() {
       .single();
       
     if (!existingUser) {
-      // Create user (password will be hashed on the backend)
-      const { data: newUser, error } = await supabase
-        .from('users')
-        .insert({
-          name: userData.name,
-          email: userData.email,
-          password_hash: 'hashed_password_placeholder', // In production, hash properly
-          role: userData.role
-        })
-        .select()
-        .single();
+      try {
+        // Hash password using bcrypt
+        const password_hash = await hashPassword(userData.password);
         
-      if (error) {
-        console.error(`❌ Failed to create user ${userData.email}:`, error.message);
-      } else if (newUser) {
-        createdUsers.push(newUser);
-        console.log(`✅ Created user: ${userData.name}`);
+        // Create user with hashed password
+        const { data: newUser, error } = await supabase
+          .from('users')
+          .insert({
+            username: userData.username,
+            email: userData.email,
+            password_hash,
+            companyName: userData.company,
+            role: userData.role
+          })
+          .select()
+          .single();
+          
+        if (error) {
+          console.error(`❌ Failed to create user ${userData.email}:`, error.message);
+        } else if (newUser) {
+          createdUsers.push(newUser);
+          console.log(`✅ Created user: ${userData.name} (${userData.email})`);
+        }
+      } catch (error: any) {
+        console.error(`❌ Password hashing failed for ${userData.email}:`, error.message);
       }
     } else {
       createdUsers.push(existingUser);
+      console.log(`✅ User already exists: ${userData.name} (${userData.email})`);
     }
   }
   

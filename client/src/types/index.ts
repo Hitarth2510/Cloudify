@@ -5,6 +5,7 @@ export interface User {
   companyName?: string;
   monthlyBudget?: number;
   selectedProvider?: string;
+  role: string; // Add role field for authentication
 }
 
 export interface CloudResource {

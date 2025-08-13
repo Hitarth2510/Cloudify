@@ -1,348 +1,164 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
-import { insertUserSchema, insertCloudResourceSchema, insertSuggestionSchema, insertCostHistorySchema } from "@shared/schema";
-// Removed mock metrics engine - using only real Supabase data
 import { supabase, ensureCloudMetricsTable } from "./lib/supabase.js";
 import { seedCloudMetrics, cleanOldMetrics, ensureDemoUsers } from "./lib/seedData.js";
+import { 
+  hashPassword, 
+  verifyPassword, 
+  generateJWT, 
+  verifyJWT,
+  authenticateJWT,
+  setAuthCookie,
+  clearAuthCookie,
+  type JWTPayload 
+} from "./lib/auth.js";
+import { 
+  insertUserSchema, 
+  loginSchema, 
+  userResponseSchema,
+  type LoginRequest,
+  type UserResponse 
+} from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Using only real Supabase data - no mock metrics engine
-  // Auth routes
+  
+  // ====== SECURE AUTHENTICATION ROUTES ======
+
+  /**
+   * POST /api/auth/register - Create new user with bcrypt password hashing
+   */
   app.post("/api/auth/register", async (req, res) => {
     try {
+      // Validate request body
       const userData = insertUserSchema.parse(req.body);
-      const existingUser = await storage.getUserByEmail(userData.email);
+      
+      // Check if user already exists
+      const { data: existingUser } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', userData.email)
+        .single();
       
       if (existingUser) {
-        return res.status(400).json({ message: "User already exists" });
+        return res.status(400).json({ 
+          message: "User already exists with this email address" 
+        });
       }
 
-      const user = await storage.createUser(userData);
-      res.json({ user: { id: user.id, email: user.email, username: user.username } });
-    } catch (error) {
-      res.status(400).json({ message: "Invalid user data" });
+      // Hash password using bcrypt
+      const password_hash = await hashPassword(userData.password);
+      
+      // Create user in Supabase
+      const { data: newUser, error } = await supabase
+        .from('users')
+        .insert({
+          username: userData.username,
+          email: userData.email,
+          password_hash,
+          companyName: userData.companyName,
+          monthlyBudget: userData.monthlyBudget,
+          selectedProvider: userData.selectedProvider,
+          role: userData.role || 'devops'
+        })
+        .select('id, username, email, companyName, monthlyBudget, selectedProvider, role, createdAt')
+        .single();
+
+      if (error) {
+        console.error('❌ User creation failed:', error.message);
+        return res.status(500).json({ 
+          message: "Failed to create user account" 
+        });
+      }
+
+      // Generate JWT token
+      const jwtPayload: JWTPayload = {
+        userId: newUser.id,
+        email: newUser.email,
+        role: newUser.role
+      };
+      
+      const token = generateJWT(jwtPayload);
+      
+      // Set secure HTTP-only cookie
+      setAuthCookie(res, token);
+      
+      // Return user data (without sensitive information)
+      const userResponse: UserResponse = userResponseSchema.parse(newUser);
+      
+      res.status(201).json({ 
+        message: "Account created successfully",
+        user: userResponse,
+        redirectTo: "/dashboard"
+      });
+      
+    } catch (error: any) {
+      console.error('❌ Registration error:', error.message);
+      
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ 
+          message: "Invalid registration data",
+          errors: error.errors
+        });
+      }
+      
+      res.status(500).json({ 
+        message: "Registration failed" 
+      });
     }
   });
 
+  /**
+   * POST /api/auth/login - Authenticate user with email/password using bcrypt
+   */
   app.post("/api/auth/login", async (req, res) => {
     try {
-      const { email, password } = req.body;
-      const user = await storage.getUserByEmail(email);
+      // Validate request body
+      const loginData: LoginRequest = loginSchema.parse(req.body);
       
-      if (!user || user.password !== password) {
-        return res.status(401).json({ message: "Invalid credentials" });
-      }
-
-      res.json({ user: { id: user.id, email: user.email, username: user.username } });
-    } catch (error) {
-      res.status(400).json({ message: "Invalid login data" });
-    }
-  });
-
-  // User profile routes
-  app.get("/api/users/:id", async (req, res) => {
-    try {
-      const user = await storage.getUser(req.params.id);
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
-      }
-      res.json(user);
-    } catch (error) {
-      res.status(500).json({ message: "Server error" });
-    }
-  });
-
-  app.patch("/api/users/:id", async (req, res) => {
-    try {
-      const updateData = req.body;
-      const user = await storage.updateUser(req.params.id, updateData);
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
-      }
-      res.json(user);
-    } catch (error) {
-      res.status(400).json({ message: "Invalid update data" });
-    }
-  });
-
-  // Cloud resources routes
-  app.get("/api/resources", async (req, res) => {
-    try {
-      const { userId, provider } = req.query;
-      if (!userId) {
-        return res.status(400).json({ message: "User ID required" });
-      }
-
-      let resources;
-      if (provider && provider !== 'all') {
-        resources = await storage.getCloudResourcesByProvider(userId as string, provider as string);
-      } else {
-        resources = await storage.getCloudResources(userId as string);
-      }
-
-      res.json(resources);
-    } catch (error) {
-      res.status(500).json({ message: "Server error" });
-    }
-  });
-
-  app.post("/api/resources", async (req, res) => {
-    try {
-      const resourceData = insertCloudResourceSchema.parse(req.body);
-      const resource = await storage.createCloudResource(resourceData);
-      res.json(resource);
-    } catch (error) {
-      res.status(400).json({ message: "Invalid resource data" });
-    }
-  });
-
-  app.patch("/api/resources/:id", async (req, res) => {
-    try {
-      const updateData = req.body;
-      const resource = await storage.updateCloudResource(req.params.id, updateData);
-      if (!resource) {
-        return res.status(404).json({ message: "Resource not found" });
-      }
-      res.json(resource);
-    } catch (error) {
-      res.status(400).json({ message: "Invalid update data" });
-    }
-  });
-
-  // Suggestions routes
-  app.get("/api/suggestions", async (req, res) => {
-    try {
-      const { userId, provider } = req.query;
-      if (!userId) {
-        return res.status(400).json({ message: "User ID required" });
-      }
-
-      let suggestions;
-      if (provider && provider !== 'all') {
-        suggestions = await storage.getSuggestionsByProvider(userId as string, provider as string);
-      } else {
-        suggestions = await storage.getSuggestions(userId as string);
-      }
-
-      res.json(suggestions);
-    } catch (error) {
-      res.status(500).json({ message: "Server error" });
-    }
-  });
-
-  app.post("/api/suggestions", async (req, res) => {
-    try {
-      const suggestionData = insertSuggestionSchema.parse(req.body);
-      const suggestion = await storage.createSuggestion(suggestionData);
-      res.json(suggestion);
-    } catch (error) {
-      res.status(400).json({ message: "Invalid suggestion data" });
-    }
-  });
-
-  app.patch("/api/suggestions/:id", async (req, res) => {
-    try {
-      const updateData = req.body;
-      const suggestion = await storage.updateSuggestion(req.params.id, updateData);
-      if (!suggestion) {
-        return res.status(404).json({ message: "Suggestion not found" });
-      }
-      res.json(suggestion);
-    } catch (error) {
-      res.status(400).json({ message: "Invalid update data" });
-    }
-  });
-
-  // Cost history routes
-  app.get("/api/costs", async (req, res) => {
-    try {
-      const { userId } = req.query;
-      if (!userId) {
-        return res.status(400).json({ message: "User ID required" });
-      }
-
-      const costs = await storage.getCostHistory(userId as string);
-      res.json(costs);
-    } catch (error) {
-      res.status(500).json({ message: "Server error" });
-    }
-  });
-
-  app.post("/api/costs", async (req, res) => {
-    try {
-      const costData = insertCostHistorySchema.parse(req.body);
-      const cost = await storage.createCostHistory(costData);
-      res.json(cost);
-    } catch (error) {
-      res.status(400).json({ message: "Invalid cost data" });
-    }
-  });
-
-  // Removed mock metrics endpoints - using only real Supabase streaming
-
-  // Supabase database endpoints
-  app.post("/api/db/seed", async (req, res) => {
-    try {
-      console.log('🌱 Starting database seeding...');
-      
-      // Check Supabase connection
-      const isConnected = await ensureCloudMetricsTable();
-      if (!isConnected) {
-        return res.status(500).json({ 
-          message: "Cannot connect to Supabase. Please ensure the tables exist." 
-        });
-      }
-
-      // Ensure demo users exist
-      const users = await ensureDemoUsers();
-      if (users.length === 0) {
-        return res.status(500).json({
-          message: "Failed to create demo users"
-        });
-      }
-
-      // Clean old data and seed new data for the first user
-      const primaryUser = users[0];
-      await cleanOldMetrics(primaryUser.id);
-      const recordCount = await seedCloudMetrics(primaryUser.id, 2); // 2 hours of data
-      
-      res.json({ 
-        message: "Database seeded successfully", 
-        records: recordCount,
-        user: { id: primaryUser.id, name: primaryUser.name, email: primaryUser.email }
-      });
-    } catch (error: any) {
-      console.error('❌ Seeding failed:', error.message);
-      res.status(500).json({ 
-        message: "Failed to seed database", 
-        error: error.message 
-      });
-    }
-  });
-
-  // Get all users from Supabase (for admin purposes)
-  app.get("/api/supabase/users", async (req, res) => {
-    try {
-      const { data: users, error } = await supabase
+      // Find user by email in Supabase
+      const { data: user, error } = await supabase
         .from('users')
-        .select('id, name, email, company, role')
-        .order('name');
-        
-      if (error) {
-        console.error('❌ Failed to fetch users:', error.message);
-        return res.status(500).json({ 
-          message: "Failed to fetch users", 
-          error: error.message 
-        });
-      }
+        .select('id, username, email, password_hash, companyName, monthlyBudget, selectedProvider, role, createdAt')
+        .eq('email', loginData.email)
+        .single();
       
-      res.json({ users: users || [] });
-    } catch (error: any) {
-      console.error('❌ Users endpoint error:', error.message);
-      res.status(500).json({ 
-        message: "Server error", 
-        error: error.message 
-      });
-    }
-  });
-
-  // Debug endpoint to check what users exist
-  app.get("/api/debug/users", async (req, res) => {
-    try {
-      const { data: users, error } = await supabase
-        .from('users')
-        .select('*');
-        
-      if (error) {
-        console.error('❌ Failed to fetch users for debug:', error.message);
-        return res.status(500).json({ 
-          message: "Failed to fetch users", 
-          error: error.message 
-        });
-      }
-      
-      console.log('🔍 All users in database:', users);
-      res.json({ users: users || [] });
-    } catch (error: any) {
-      console.error('❌ Debug users error:', error.message);
-      res.status(500).json({ 
-        message: "Debug failed", 
-        error: error.message 
-      });
-    }
-  });
-
-  // Authenticate user with email and password using hardcoded users
-  app.post("/api/auth/login", async (req, res) => {
-    try {
-      const { email, password } = req.body;
-      
-      if (!email || !password) {
-        return res.status(400).json({ message: "Email and password are required" });
-      }
-      
-      console.log('🔍 Login attempt for email:', email);
-      console.log('🔍 Provided password:', password);
-      
-      // Find user in hardcoded list
-      const DEMO_USERS_LOCAL = [
-        {
-          id: 'user_1',
-          email: 'ravi.sharma@example.com',
-          password: 'password123',
-          name: 'Ravi Sharma',
-          company: 'TechCorp India',
-          role: 'devops'
-        },
-        {
-          id: 'user_2', 
-          email: 'priya.patel@example.com',
-          password: 'password123',
-          name: 'Priya Patel',
-          company: 'FinanceFlow Ltd',
-          role: 'finance'
-        },
-        {
-          id: 'user_3',
-          email: 'admin@cloudify.com', 
-          password: 'admin123',
-          name: 'System Admin',
-          company: 'Cloudify',
-          role: 'admin'
-        }
-      ];
-      
-      const user = DEMO_USERS_LOCAL.find(u => u.email === email);
-      
-      if (!user) {
-        console.error('❌ User not found for email:', email);
+      if (error || !user) {
+        console.log('❌ User not found for email:', loginData.email);
         return res.status(401).json({ 
-          message: "Invalid email or password"
+          message: "Invalid email or password" 
         });
       }
 
-      console.log('🔍 Found user:', { 
-        id: user.id, 
-        email: user.email, 
-        name: user.name
-      });
-
-      // Verify password
-      if (user.password !== password) {
-        console.log('❌ Password mismatch for:', email);
+      // Verify password using bcrypt
+      const isPasswordValid = await verifyPassword(loginData.password, user.password_hash);
+      
+      if (!isPasswordValid) {
+        console.log('❌ Invalid password for user:', loginData.email);
         return res.status(401).json({ 
-          message: "Invalid email or password"
+          message: "Invalid email or password" 
         });
       }
 
-      console.log('✅ Password verified for:', user.email);
+      console.log('✅ Successful login for:', user.email);
 
-      // Check if user has metrics data, if not seed some
+      // Generate JWT token
+      const jwtPayload: JWTPayload = {
+        userId: user.id,
+        email: user.email,
+        role: user.role
+      };
+      
+      const token = generateJWT(jwtPayload);
+      
+      // Set secure HTTP-only cookie
+      setAuthCookie(res, token);
+
+      // Ensure user has some metrics data for demo purposes
       const { data: metrics } = await supabase
         .from('cloud_metrics')
         .select('count', { count: 'exact', head: true })
+        .eq('user_id', user.id)
         .limit(1);
         
       // If no metrics exist, seed some for this user
@@ -351,26 +167,93 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await seedCloudMetrics(user.id, 2); // 2 hours of data
       }
       
-      res.json({ 
-        user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          company: user.company,
-          role: user.role
-        }
+      // Return user data (without sensitive information)
+      const userResponse: UserResponse = userResponseSchema.parse({
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        companyName: user.companyName,
+        monthlyBudget: user.monthlyBudget,
+        selectedProvider: user.selectedProvider,
+        role: user.role,
+        createdAt: user.createdAt
       });
+      
+      res.json({ 
+        message: "Login successful",
+        user: userResponse,
+        redirectTo: "/dashboard"
+      });
+      
     } catch (error: any) {
-      console.error('❌ Authentication error:', error.message);
+      console.error('❌ Login error:', error.message);
+      
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ 
+          message: "Invalid login data",
+          errors: error.errors
+        });
+      }
+      
       res.status(500).json({ 
-        message: "Authentication failed", 
-        error: error.message 
+        message: "Authentication failed" 
       });
     }
   });
 
-  // Stream real metrics from Supabase for authenticated user
-  app.get("/api/stream/supabase", (req, res) => {
+  /**
+   * POST /api/auth/logout - Clear authentication cookie and logout user
+   */
+  app.post("/api/auth/logout", (req, res) => {
+    clearAuthCookie(res);
+    res.json({ 
+      message: "Logged out successfully",
+      redirectTo: "/login"
+    });
+  });
+
+  /**
+   * GET /api/auth/me - Get current authenticated user
+   */
+  app.get("/api/auth/me", authenticateJWT, async (req, res) => {
+    try {
+      const user = (req as any).user as JWTPayload;
+      
+      // Fetch fresh user data from Supabase
+      const { data: userData, error } = await supabase
+        .from('users')
+        .select('id, username, email, companyName, monthlyBudget, selectedProvider, role, createdAt')
+        .eq('id', user.userId)
+        .single();
+      
+      if (error || !userData) {
+        console.error('❌ User not found:', user.userId);
+        clearAuthCookie(res);
+        return res.status(401).json({ 
+          message: "User not found",
+          redirectTo: "/login"
+        });
+      }
+      
+      const userResponse: UserResponse = userResponseSchema.parse(userData);
+      res.json({ user: userResponse });
+      
+    } catch (error: any) {
+      console.error('❌ Get current user error:', error.message);
+      clearAuthCookie(res);
+      res.status(401).json({ 
+        message: "Authentication required",
+        redirectTo: "/login"
+      });
+    }
+  });
+
+  // ====== PROTECTED ROUTES (require authentication) ======
+
+  /**
+   * GET /api/stream/supabase - Stream real metrics from Supabase (protected)
+   */
+  app.get("/api/stream/supabase", authenticateJWT, (req, res) => {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
@@ -378,19 +261,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       'Access-Control-Allow-Origin': '*',
     });
 
-    const userId = req.query.userId as string;
-    
-    if (!userId) {
-      res.write(`data: ${JSON.stringify({ error: 'User ID required' })}\n\n`);
-      return;
-    }
+    const user = (req as any).user as JWTPayload;
+    const userId = user.userId;
 
     let lastTimestamp = new Date(Date.now() - 60000).toISOString(); // Start from 1 minute ago
 
     const streamInterval = setInterval(async () => {
       try {
-
-        // Fetch new metrics since last timestamp for this user
+        // Fetch new metrics since last timestamp for this authenticated user
         const { data: metrics, error } = await supabase
           .from('cloud_metrics')
           .select('*')
@@ -425,7 +303,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               timestamp: time,
               cpu: metric.cpu,
               memory: metric.memory,
-              cost: metric.cost_inr, // Already in INR
+              cost: metric.cost_inr,
               provider: metric.provider
             });
 
@@ -469,7 +347,109 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.write(`data: ${JSON.stringify({ connected: true, timestamp: Date.now() })}\n\n`);
   });
 
-  // Get database status and metrics count
+  // ====== DATABASE MANAGEMENT ROUTES ======
+
+  /**
+   * POST /api/setup/init - Initialize demo users and seed database (setup only)
+   */
+  app.post("/api/setup/init", async (req, res) => {
+    try {
+      console.log('🚀 Starting initial setup...');
+      
+      // Check Supabase connection
+      const isConnected = await ensureCloudMetricsTable();
+      if (!isConnected) {
+        return res.status(500).json({ 
+          message: "Cannot connect to Supabase. Please ensure the tables exist." 
+        });
+      }
+
+      // Create demo users with hashed passwords
+      const users = await ensureDemoUsers();
+      if (users.length === 0) {
+        return res.status(500).json({
+          message: "Failed to create demo users"
+        });
+      }
+
+      // Seed metrics for the first user
+      const primaryUser = users[0];
+      await cleanOldMetrics(primaryUser.id);
+      const recordCount = await seedCloudMetrics(primaryUser.id, 2); // 2 hours of data
+      
+      res.json({ 
+        message: "Initial setup completed successfully", 
+        users: users.length,
+        records: recordCount,
+        demoCredentials: [
+          { email: 'ravi.sharma@example.com', password: 'password123', role: 'devops' },
+          { email: 'priya.patel@example.com', password: 'password123', role: 'finance' },
+          { email: 'admin@cloudify.com', password: 'admin123', role: 'admin' }
+        ]
+      });
+    } catch (error: any) {
+      console.error('❌ Initial setup failed:', error.message);
+      res.status(500).json({ 
+        message: "Failed to initialize setup", 
+        error: error.message 
+      });
+    }
+  });
+
+  /**
+   * POST /api/db/seed - Seed database with demo data (admin only)
+   */
+  app.post("/api/db/seed", authenticateJWT, async (req, res) => {
+    try {
+      const user = (req as any).user as JWTPayload;
+      
+      // Only admins can seed database
+      if (user.role !== 'admin') {
+        return res.status(403).json({ 
+          message: "Admin access required" 
+        });
+      }
+
+      console.log('🌱 Starting database seeding...');
+      
+      // Check Supabase connection
+      const isConnected = await ensureCloudMetricsTable();
+      if (!isConnected) {
+        return res.status(500).json({ 
+          message: "Cannot connect to Supabase. Please ensure the tables exist." 
+        });
+      }
+
+      // Ensure demo users exist
+      const users = await ensureDemoUsers();
+      if (users.length === 0) {
+        return res.status(500).json({
+          message: "Failed to create demo users"
+        });
+      }
+
+      // Clean old data and seed new data for the first user
+      const primaryUser = users[0];
+      await cleanOldMetrics(primaryUser.id);
+      const recordCount = await seedCloudMetrics(primaryUser.id, 2); // 2 hours of data
+      
+      res.json({ 
+        message: "Database seeded successfully", 
+        records: recordCount,
+        user: { id: primaryUser.id, name: primaryUser.name, email: primaryUser.email }
+      });
+    } catch (error: any) {
+      console.error('❌ Seeding failed:', error.message);
+      res.status(500).json({ 
+        message: "Failed to seed database", 
+        error: error.message 
+      });
+    }
+  });
+
+  /**
+   * GET /api/db/status - Get database status
+   */
   app.get("/api/db/status", async (req, res) => {
     try {
       const isConnected = await ensureCloudMetricsTable();
@@ -511,56 +491,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Hardcoded users for development - bypassing Supabase table structure issues
-  const DEMO_USERS = [
-    {
-      id: 'user_1',
-      email: 'ravi.sharma@example.com',
-      password: 'password123',
-      name: 'Ravi Sharma',
-      company: 'TechCorp India',
-      role: 'devops'
-    },
-    {
-      id: 'user_2', 
-      email: 'priya.patel@example.com',
-      password: 'password123',
-      name: 'Priya Patel',
-      company: 'FinanceFlow Ltd',
-      role: 'finance'
-    },
-    {
-      id: 'user_3',
-      email: 'admin@cloudify.com', 
-      password: 'admin123',
-      name: 'System Admin',
-      company: 'Cloudify',
-      role: 'admin'
-    }
-  ];
-
-  // Setup users endpoint
-  app.post("/api/setup/users", async (req, res) => {
-    try {
-      res.json({ 
-        message: "Users are ready for authentication",
-        users: DEMO_USERS.map(u => ({ 
-          id: u.id, 
-          email: u.email, 
-          name: u.name, 
-          company: u.company, 
-          role: u.role 
-        }))
-      });
-    } catch (error: any) {
-      console.error('❌ Setup users error:', error.message);
-      res.status(500).json({ 
-        message: "Failed to setup users", 
-        error: error.message 
-      });
-    }
-  });
-
-  const httpServer = createServer(app);
-  return httpServer;
+  const server = createServer(app);
+  return server;
 }

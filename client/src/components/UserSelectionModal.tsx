@@ -34,6 +34,11 @@ export function UserSelectionModal() {
         password
       });
       
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Login failed');
+      }
+      
       const result = await response.json();
       
       dispatch({ type: 'SET_USER', payload: result.user });
