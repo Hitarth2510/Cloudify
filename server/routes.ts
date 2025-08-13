@@ -3,6 +3,8 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertUserSchema, insertCloudResourceSchema, insertSuggestionSchema, insertCostHistorySchema } from "@shared/schema";
 import { createMockMetricsEngine } from "../shared/mockMetrics.js";
+import { supabase, ensureCloudMetricsTable } from "./lib/supabase.js";
+import { seedCloudMetrics, cleanOldMetrics } from "./lib/seedData.js";
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -250,6 +252,169 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching metrics:', error);
       res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  // Supabase database endpoints
+  app.post("/api/db/seed", async (req, res) => {
+    try {
+      console.log('🌱 Starting database seeding...');
+      
+      // Check Supabase connection
+      const isConnected = await ensureCloudMetricsTable();
+      if (!isConnected) {
+        return res.status(500).json({ 
+          message: "Cannot connect to Supabase. Please ensure the table exists." 
+        });
+      }
+
+      // Clean old data and seed new data
+      await cleanOldMetrics();
+      const recordCount = await seedCloudMetrics(2); // 2 hours of data
+      
+      res.json({ 
+        message: "Database seeded successfully", 
+        records: recordCount 
+      });
+    } catch (error: any) {
+      console.error('❌ Seeding failed:', error.message);
+      res.status(500).json({ 
+        message: "Failed to seed database", 
+        error: error.message 
+      });
+    }
+  });
+
+  // Stream real metrics from Supabase
+  app.get("/api/stream/supabase", (req, res) => {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'Access-Control-Allow-Origin': '*',
+    });
+
+    let lastTimestamp = new Date(Date.now() - 60000).toISOString(); // Start from 1 minute ago
+
+    const streamInterval = setInterval(async () => {
+      try {
+        // Fetch new metrics since last timestamp
+        const { data: metrics, error } = await supabase
+          .from('cloud_metrics')
+          .select('*')
+          .gte('timestamp', lastTimestamp)
+          .order('timestamp', { ascending: true })
+          .limit(50);
+
+        if (error) {
+          console.error('❌ Supabase query error:', error.message);
+          res.write(`data: ${JSON.stringify({ error: error.message })}\n\n`);
+          return;
+        }
+
+        if (metrics && metrics.length > 0) {
+          // Update last timestamp to the latest record
+          lastTimestamp = metrics[metrics.length - 1].timestamp;
+
+          // Group metrics by timestamp for streaming
+          const groupedMetrics = metrics.reduce((acc: any, metric) => {
+            const time = new Date(metric.timestamp).getTime();
+            if (!acc[time]) {
+              acc[time] = {
+                timestamp: time,
+                points: [],
+                instances: []
+              };
+            }
+
+            // Add to chart points
+            acc[time].points.push({
+              timestamp: time,
+              cpu: metric.cpu,
+              memory: metric.memory,
+              cost: metric.cost_usd * 100, // Convert to cents for display
+              provider: metric.provider
+            });
+
+            // Add to instances table
+            acc[time].instances.push({
+              id: metric.instance_id,
+              provider: metric.provider,
+              cpu: metric.cpu,
+              memory: metric.memory,
+              network: {
+                in: metric.network_in,
+                out: metric.network_out
+              },
+              cost: metric.cost_usd,
+              state: metric.state
+            });
+
+            return acc;
+          }, {});
+
+          // Send each timestamp group as a separate event
+          Object.values(groupedMetrics).forEach((data) => {
+            res.write(`data: ${JSON.stringify(data)}\n\n`);
+          });
+        }
+      } catch (error: any) {
+        console.error('❌ Stream error:', error.message);
+        res.write(`data: ${JSON.stringify({ error: error.message })}\n\n`);
+      }
+    }, 5000);
+
+    req.on('close', () => {
+      clearInterval(streamInterval);
+    });
+
+    req.on('error', () => {
+      clearInterval(streamInterval);
+    });
+
+    // Send initial connection confirmation
+    res.write(`data: ${JSON.stringify({ connected: true, timestamp: Date.now() })}\n\n`);
+  });
+
+  // Get database status and metrics count
+  app.get("/api/db/status", async (req, res) => {
+    try {
+      const isConnected = await ensureCloudMetricsTable();
+      
+      if (!isConnected) {
+        return res.json({
+          connected: false,
+          message: "Cannot connect to Supabase"
+        });
+      }
+
+      // Get metrics count and latest timestamp
+      const { data: countData, error: countError } = await supabase
+        .from('cloud_metrics')
+        .select('*', { count: 'exact', head: true });
+
+      const { data: latestData, error: latestError } = await supabase
+        .from('cloud_metrics')
+        .select('timestamp')
+        .order('timestamp', { ascending: false })
+        .limit(1);
+
+      if (countError || latestError) {
+        throw new Error(countError?.message || latestError?.message);
+      }
+
+      res.json({
+        connected: true,
+        recordCount: countData?.length || 0,
+        latestTimestamp: latestData?.[0]?.timestamp || null,
+        needsSeeding: !latestData || latestData.length === 0
+      });
+    } catch (error: any) {
+      console.error('❌ Database status check failed:', error.message);
+      res.status(500).json({
+        connected: false,
+        error: error.message
+      });
     }
   });
 

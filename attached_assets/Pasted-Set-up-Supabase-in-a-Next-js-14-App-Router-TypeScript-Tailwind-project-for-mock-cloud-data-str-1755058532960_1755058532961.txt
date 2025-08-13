@@ -1,0 +1,107 @@
+Set up Supabase in a Next.js 14 (App Router) + TypeScript + Tailwind project for mock cloud data streaming:
+
+1. Install & Config
+
+Install @supabase/supabase-js.
+
+Create .env.local with NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.
+
+Add lib/supabaseClient.ts:
+
+ts
+Copy
+Edit
+import { createClient } from '@supabase/supabase-js';
+export const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+);
+2. Database Schema
+
+Create a table cloud_metrics in Supabase with columns:
+
+id (uuid, primary key, default gen_random_uuid())
+
+timestamp (timestamptz, indexed)
+
+provider (text) → values: aws, gcp, azure
+
+instance_id (text)
+
+cpu (float8)
+
+memory (float8)
+
+network_in (float8)
+
+network_out (float8)
+
+cost_usd (float8)
+
+state (text) → values: running, stopped, terminated
+
+3. Seed with Realistic Mock Data
+
+Create a script scripts/seedMockData.ts:
+
+Pre-generate 1–2 hours of data points (every 10s) for ~5–8 instances across AWS, GCP, Azure.
+
+Instance IDs look like i-0e4acfa45d3, gcp-vm-34f2, az-vm-44d9.
+
+CPU/memory usage as sinusoidal values + small noise.
+
+Increment cost_usd logically by provider pricing table.
+
+Upload to cloud_metrics in bulk.
+
+4. API Endpoint for Streaming
+
+In app/api/stream/route.ts:
+
+Accept query ?since=<ISO timestamp> or ?interval=10s.
+
+Fetch rows from Supabase ordered by timestamp ascending.
+
+Stream them via Server-Sent Events (SSE) every 5–10 seconds to client.
+
+ts
+Copy
+Edit
+const { data, error } = await supabase
+  .from('cloud_metrics')
+  .select('*')
+  .gte('timestamp', sinceTime)
+  .order('timestamp', { ascending: true });
+5. Frontend SSE Listener
+
+In app/(app)/dashboard/page.tsx:
+
+On mount, connect to /api/stream?interval=10s.
+
+Append new points to chart state every SSE event.
+
+Display:
+
+Provider logo next to each instance in table.
+
+Timestamp in human-readable format (e.g., 10:42:15 AM).
+
+Cost updated in near real time.
+
+6. Visual Details
+
+CPU, Memory, Network charts in line format (Chart.js or Recharts).
+
+Table with instance ID, provider, CPU %, Memory %, Cost, State.
+
+Subtle animation when new rows appear.
+
+Acceptance Criteria:
+
+Data stored in Supabase looks realistic and varies by provider.
+
+Dashboard updates smoothly every 5–10 seconds.
+
+All updates are timestamp-based and ordered correctly.
+
+No real cloud credentials are used — only mock, seeded data.
