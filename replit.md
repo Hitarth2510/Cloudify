@@ -2,9 +2,9 @@
 
 ## Overview
 
-Cloudify is a smart multi-cloud cost optimization dashboard designed for hackathon demos, providing AI-powered insights and interactive simulations for reducing cloud costs across AWS, GCP, and Azure. The application features real-time KPI tracking, savings simulation, enhanced visualizations, and live scenario demonstrations to engage judges and showcase optimization capabilities.
+Cloudify is a smart multi-cloud cost optimization dashboard designed for hackathon demos, providing AI-powered insights and interactive simulations for reducing cloud costs across AWS, GCP, and Azure. The application features real-time KPI tracking, savings simulation, enhanced visualizations, live scenario demonstrations, and **real-time metrics streaming via Server-Sent Events (SSE)** to engage judges and showcase optimization capabilities.
 
-The platform is built as a production-ready MVP with comprehensive mock data for demo purposes, featuring a modern React frontend with TypeScript, enhanced animations, loading states, and interactive elements. It includes demo scenario buttons, circular health scores, dual-line forecast charts, and polished UI components optimized for live presentations.
+The platform is built as a production-ready MVP with comprehensive mock data for demo purposes, featuring a modern React frontend with TypeScript, enhanced animations, loading states, and interactive elements. It includes demo scenario buttons, circular health scores, dual-line forecast charts, polished UI components optimized for live presentations, and **live streaming metrics with deterministic mock data generation** that updates every 5 seconds.
 
 ## User Preferences
 

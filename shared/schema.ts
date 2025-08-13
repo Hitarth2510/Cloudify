@@ -75,6 +75,37 @@ export const insertCostHistorySchema = createInsertSchema(costHistory).omit({
   createdAt: true,
 });
 
+// Real-time metrics types for SSE streaming
+export type CloudProvider = 'aws' | 'gcp' | 'azure';
+export type InstanceState = 'running' | 'stopped' | 'terminated';
+
+export interface Instance {
+  id: string;
+  provider: CloudProvider;
+  type: string;
+  region: string;
+  vcpu: number;
+  memGb: number;
+  hourlyUsd: number;
+  state: InstanceState;
+}
+
+export interface MetricPoint {
+  ts: number;
+  cpu: number;
+  mem: number;
+  netIn: number;
+  netOut: number;
+  costUsd: number;
+  instances: number;
+}
+
+export interface StreamEnvelope {
+  scenario: string;
+  points: MetricPoint[];
+  instances: Instance[];
+}
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertCloudResource = z.infer<typeof insertCloudResourceSchema>;

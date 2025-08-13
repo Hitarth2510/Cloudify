@@ -2,9 +2,12 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertUserSchema, insertCloudResourceSchema, insertSuggestionSchema, insertCostHistorySchema } from "@shared/schema";
+import { createMockMetricsEngine } from "../shared/mockMetrics.js";
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Initialize metrics engine
+  const metricsEngine = createMockMetricsEngine();
   // Auth routes
   app.post("/api/auth/register", async (req, res) => {
     try {
@@ -173,6 +176,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(cost);
     } catch (error) {
       res.status(400).json({ message: "Invalid cost data" });
+    }
+  });
+
+  // Real-time metrics streaming via SSE
+  app.get("/api/metrics/stream", (req, res) => {
+    const scenario = (req.query.scenario as string) || 'steady';
+    
+    // Validate scenario
+    if (!['steady', 'spiky', 'idle'].includes(scenario)) {
+      return res.status(400).json({ message: "Invalid scenario. Use 'steady', 'spiky', or 'idle'" });
+    }
+
+    // Set SSE headers
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'Cache-Control',
+    });
+
+    // Send initial historical data
+    try {
+      const historicalData = metricsEngine.getHistoricalData(scenario);
+      res.write(`data: ${JSON.stringify(historicalData)}\n\n`);
+    } catch (error) {
+      console.error('Error sending historical data:', error);
+      res.write(`event: error\ndata: ${JSON.stringify({ message: 'Failed to load historical data' })}\n\n`);
+    }
+
+    // Set up interval to send new data points every 5 seconds
+    const intervalId = setInterval(() => {
+      try {
+        const envelope = metricsEngine.generateNextPoint(scenario);
+        res.write(`data: ${JSON.stringify(envelope)}\n\n`);
+      } catch (error) {
+        console.error('Error generating metrics:', error);
+        res.write(`event: error\ndata: ${JSON.stringify({ message: 'Failed to generate metrics' })}\n\n`);
+      }
+    }, 5000);
+
+    // Clean up on client disconnect
+    req.on('close', () => {
+      clearInterval(intervalId);
+    });
+
+    req.on('error', () => {
+      clearInterval(intervalId);
+    });
+
+    // Send keep-alive ping every 30 seconds
+    const keepAliveId = setInterval(() => {
+      res.write(`event: ping\ndata: ${Date.now()}\n\n`);
+    }, 30000);
+
+    req.on('close', () => {
+      clearInterval(keepAliveId);
+    });
+  });
+
+  // Get initial metrics data (for non-streaming requests)
+  app.get("/api/metrics", (req, res) => {
+    try {
+      const scenario = (req.query.scenario as string) || 'steady';
+      
+      if (!['steady', 'spiky', 'idle'].includes(scenario)) {
+        return res.status(400).json({ message: "Invalid scenario. Use 'steady', 'spiky', or 'idle'" });
+      }
+
+      const data = metricsEngine.getHistoricalData(scenario);
+      res.json(data);
+    } catch (error) {
+      console.error('Error fetching metrics:', error);
+      res.status(500).json({ message: "Server error" });
     }
   });
 

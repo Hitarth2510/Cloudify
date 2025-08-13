@@ -15,6 +15,10 @@ import { RealTimeRefreshButton } from '@/components/RealTimeRefreshButton';
 import { AISuggestionsPanel } from '@/components/AISuggestionsPanel';
 import { SavingsForecastChart } from '@/components/SavingsForecastChart';
 import { SecureActionModal } from '@/components/SecureActionModal';
+import MetricsChart from '@/components/MetricsChart';
+import InstancesTable from '@/components/InstancesTable';
+import ScenarioSelector from '@/components/ScenarioSelector';
+import useMetricsStream from '@/hooks/useMetricsStream';
 import { useState, useEffect } from 'react';
 
 interface DashboardProps {
@@ -33,6 +37,16 @@ export function Dashboard({ onShowToast }: DashboardProps) {
     resourceName: string;
     resourceType: string;
   }>({ isOpen: false, action: '', resourceName: '', resourceType: '' });
+
+  // Real-time metrics streaming hook
+  const { 
+    points, 
+    instances, 
+    isConnected, 
+    isReconnecting, 
+    error: streamError, 
+    setScenario 
+  } = useMetricsStream({ scenario: 'steady' });
   
   const totals = calculateTotals(mockCloudResources, state.optimizationsApplied);
   
@@ -501,6 +515,48 @@ export function Dashboard({ onShowToast }: DashboardProps) {
           )}
         </motion.div>
       </div>
+
+      {/* Real-time Metrics Section */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.8 }}
+        className="mb-8"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-6">
+          {/* Scenario Selector */}
+          <ScenarioSelector
+            currentScenario="steady"
+            onScenarioChange={setScenario}
+            isConnected={isConnected}
+          />
+          
+          {/* Real-time Metrics Chart */}
+          <div className="lg:col-span-3">
+            <MetricsChart points={points} />
+          </div>
+        </div>
+        
+        {/* Live Instances Table */}
+        <InstancesTable instances={instances} />
+        
+        {/* Stream Status */}
+        {streamError && (
+          <div className="mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+            <p className="text-sm text-red-700 dark:text-red-400">
+              Stream Error: {streamError}
+            </p>
+          </div>
+        )}
+        
+        {isReconnecting && (
+          <div className="mt-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
+            <p className="text-sm text-yellow-700 dark:text-yellow-400">
+              Reconnecting to metrics stream...
+            </p>
+          </div>
+        )}
+      </motion.div>
 
       {/* Enhanced Dashboard Components Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
